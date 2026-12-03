@@ -206,7 +206,7 @@ export function BookingView({ onSignIn }: { onSignIn: () => void }) {
                 </div>}
               </div>
               {mode === 'map' ? <div className="plan-viewport" tabIndex={0} aria-label="Прокручиваемая схема зала">
-                <div style={{ width: Math.round(100 * zoom) + '%' }}><FloorPlanSVG floor={floor} mode="booking" availabilityMap={shownAvailability} selectedTableId={selectedId} onTableClick={selectTable} /></div>
+                <div style={{ width: `max(${Math.round(100 * zoom)}%, ${Math.round(520 * zoom)}px)` }}><FloorPlanSVG floor={floor} mode="booking" availabilityMap={shownAvailability} selectedTableId={selectedId} onTableClick={selectTable} /></div>
               </div> : <div className="table-list">
                 {tables.map(table => {
                   const status = shownAvailability[table.id];

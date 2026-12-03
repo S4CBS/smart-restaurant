@@ -384,6 +384,8 @@ export function Editor({ draft, onExit }: { draft: Draft; onExit: () => void }) 
         if (Array.isArray(parsed) && parsed.length && parsed.every(floor => typeof floor.id === 'string' && Array.isArray(floor.zones) && floor.zones.every((zone: MockZone) => Array.isArray(zone.tables) && Array.isArray(zone.polygon) && zone.polygon.length >= 3))) {
           pushState(parsed);
           notify('Схема импортирована из файла');
+        } else {
+          notify('В файле нет корректной планировки.');
         }
       } catch {
         notify('Не удалось прочитать JSON схемы');

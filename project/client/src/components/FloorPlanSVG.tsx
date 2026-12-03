@@ -80,6 +80,11 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
   const [isRotating, setIsRotating] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
+  const [guides, setGuides] = useState<{ x?: number; y?: number }>({});
+
+  const closestGuide = (coordinate: number, candidates: number[]) =>
+    candidates.filter(value => Math.abs(value - coordinate) <= 6)
+      .sort((a, b) => Math.abs(a - coordinate) - Math.abs(b - coordinate))[0];
 
   const toLocal = (e: React.MouseEvent) => {
     const svg = svgRef.current!;
@@ -126,9 +131,18 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
       return;
     }
     if (draggingTableId) {
+      const tables = floor.zones.flatMap(zone => zone.tables);
+      const moving = tables.find(table => table.id === draggingTableId);
+      if (!moving) return;
+      const others = tables.filter(table => table.id !== moving.id);
+      const left = p.x - dragOffset.x;
+      const top = p.y - dragOffset.y;
+      const x = closestGuide(left + moving.w / 2, others.map(table => table.x + table.w / 2));
+      const y = closestGuide(top + moving.h / 2, others.map(table => table.y + table.h / 2));
+      setGuides({ x, y });
       setDragPos({
-        x: Math.max(10, Math.min(canvasWidth - 10, Math.round((p.x - dragOffset.x) / snap) * snap)),
-        y: Math.max(10, Math.min(canvasHeight - 10, Math.round((p.y - dragOffset.y) / snap) * snap)),
+        x: Math.max(0, Math.min(Math.max(0, canvasWidth - moving.w), x === undefined ? Math.round(left / snap) * snap : x - moving.w / 2)),
+        y: Math.max(0, Math.min(Math.max(0, canvasHeight - moving.h), y === undefined ? Math.round(top / snap) * snap : y - moving.h / 2)),
       });
       return;
     }
@@ -147,6 +161,7 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
     setDraggingDecorId(null);
     setIsRotating(false);
     setDragPos(null);
+    setGuides({});
   };
 
   const statusFor = (table: MockTable): Status => {
@@ -472,6 +487,9 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
             </text>
           );
         })}
+
+        {guides.x !== undefined && <line x1={guides.x} x2={guides.x} y1={0} y2={canvasHeight} stroke="#2a6149" strokeDasharray="5 4" pointerEvents="none" />}
+        {guides.y !== undefined && <line x1={0} x2={canvasWidth} y1={guides.y} y2={guides.y} stroke="#2a6149" strokeDasharray="5 4" pointerEvents="none" />}
 
         {/* Столы */}
         {floor.zones.flatMap((z) => z.tables).map((table) => {

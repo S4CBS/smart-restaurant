@@ -64,7 +64,6 @@ body { background: var(--paper); color: var(--ink); font-family: 'DM Sans', syst
 .segmented button:hover { color: var(--green); }
 .segmented button[aria-pressed='true'] { background: #fffdfa; color: var(--green); box-shadow: 0 1px 3px #ded8cb; }
 .plan-viewport { background: #faf6ed; border: 1px solid var(--line); border-radius: 12px; overflow: auto; }
-.plan-viewport > div { min-width: min(550px, 200%); }
 .plan-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 15px; margin-top: 12px; color: var(--muted); font-size: 12px; }
 .plan-legend li { display: flex; gap: 6px; align-items: center; }
 .legend-dot { border-radius: 5px; width: 12px; height: 12px; border: 1px solid currentColor; background: currentColor; }

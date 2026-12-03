@@ -97,5 +97,10 @@ test('mobile guest can browse the floor and tables without page overflow', async
   await expect(page.getByRole('button', { name: /^Стол 1, .*Свободен$/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.getByRole('button', { name: 'Схема', exact: true }).click();
+  const plan = page.getByLabel('Прокручиваемая схема зала');
+  const initialWidth = await plan.evaluate(element => element.scrollWidth);
+  await page.getByRole('button', { name: 'Уменьшить масштаб' }).click();
+  expect(await plan.evaluate(element => element.scrollWidth)).toBeLessThan(initialWidth);
+  await page.getByRole('button', { name: 'Увеличить масштаб' }).click();
   await capture(page, 'booking-mobile');
 });
