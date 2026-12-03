@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../db';
@@ -143,7 +144,12 @@ booking.post('/reservations', requireAuth, requireRole('guest', 'manager', 'admi
   const manual = actor.role !== 'guest';
   const manualInput = manual ? choice.merge(contact).extend({ comment }).parse(req.body) : null;
   const guestInput = manual ? null : z.object({ holdId: uuid, guestPhone: contact.shape.guestPhone, comment }).parse(req.body);
-  const item = await inventory(async tx => {
+  const confirmationKey = guestInput && createHash('sha256').update(actor.sessionId + ':' + guestInput.holdId.toLowerCase()).digest('hex');
+  const { item, createdNow } = await inventory(async tx => {
+    if (confirmationKey) {
+      const existing = await tx.reservation.findUnique({ where: { confirmationKey }, include });
+      if (existing) return { item: existing, createdNow: false };
+    }
     const hold = guestInput && await tx.bookingHold.findFirst({
       where: { id: guestInput.holdId, sessionId: actor.sessionId, expiresAt: { gt: new Date() } },
     });
@@ -152,17 +158,20 @@ booking.post('/reservations', requireAuth, requireRole('guest', 'manager', 'admi
     checkSlot(input);
     await checkTable(tx, input, { holdId: hold ? hold.id : undefined, staff: manual });
     const created = await tx.reservation.create({ data: {
+      confirmationKey,
       tableId: input.tableId, userId: actor.id, startTime: input.startTime, endTime: input.endTime,
       guestsCount: input.guests, comment: manualInput?.comment ?? guestInput?.comment,
       guestName: manualInput?.guestName, guestPhone: manualInput?.guestPhone ?? guestInput?.guestPhone,
     }, include });
     if (hold) await tx.bookingHold.delete({ where: { id: hold.id } });
     await tx.auditLog.create({ data: { userId: actor.id, action: 'CREATE_RESERVATION', entityType: 'reservation', entityId: created.id } });
-    return created;
+    return { item: created, createdNow: true };
   });
-  bookingChanged();
-  if (!manual) void sendBookingEmail(item.user.email, item.table.number, item.startTime).catch(() => console.error('[mail] Ошибка отправки подтверждения'));
-  res.status(201).json(present(item, manual));
+  if (createdNow) {
+    bookingChanged();
+    if (!manual) void sendBookingEmail(item.user.email, item.table.number, item.startTime).catch(() => console.error('[mail] Ошибка отправки подтверждения'));
+  }
+  res.status(createdNow ? 201 : 200).json(present(item, manual));
 }));
 
 booking.patch('/reservations/:id/move', requireAuth, staff, route(async (req, res) => {

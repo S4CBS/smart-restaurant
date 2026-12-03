@@ -162,6 +162,7 @@ model LayoutRevision {
 }
 
 model Reservation {
+  confirmationKey String? @unique @map("confirmation_key") @db.Char(64)
   id          String            @id @default(uuid()) @db.Uuid
   tableId     String            @map("table_id") @db.Uuid
   userId      String            @map("user_id") @db.Uuid

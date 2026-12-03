@@ -31,6 +31,7 @@ export function BookingView({ onSignIn }: { onSignIn: () => void }) {
   const [zoom, setZoom] = useState(1);
   const [hold, setHold] = useState<{ id: string; expiresAt: string; tableNumber: string; startTime: string; guests: number } | null>(null);
   const [remaining, setRemaining] = useState(0);
+  const [unconfirmedResponse, setUnconfirmedResponse] = useState(false);
   const [phone, setPhone] = useState('');
   const [comment, setComment] = useState('');
   const [confirmation, setConfirmation] = useState<Reservation | null>(null);
@@ -99,6 +100,7 @@ export function BookingView({ onSignIn }: { onSignIn: () => void }) {
     try {
       const result = await api<{ id: string; expiresAt: string }>('/v1/booking/holds', { method: 'POST', body: { ...slot, tableId: selected.id, guests } });
       setHold({ ...result, tableNumber: String(selected.number), startTime: slot.startTime, guests });
+      setUnconfirmedResponse(false);
     } catch (error) {
       setActionError(errorMessage(error));
       setRefresh(value => value + 1);
@@ -132,7 +134,13 @@ export function BookingView({ onSignIn }: { onSignIn: () => void }) {
         setHold(null);
         setRefresh(value => value + 1);
       }
-      setActionError(errorMessage(error));
+      if (!(error instanceof ApiError) || error.status >= 500) {
+        setUnconfirmedResponse(true);
+        setActionError('Не удалось получить подтверждение. Повторите запрос, чтобы проверить бронь.');
+      } else {
+        setUnconfirmedResponse(false);
+        setActionError(errorMessage(error));
+      }
     } finally { setBusy(false); }
   }
 
@@ -259,18 +267,18 @@ export function BookingView({ onSignIn }: { onSignIn: () => void }) {
       )}
 
       {hold && <Dialog title={'Бронирование · стол ' + hold.tableNumber} onClose={closeHold}>
-        <p className="muted">{remaining ? 'Стол удерживается ещё ' + Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0') : 'Время удержания истекло.'}</p>
+        {!unconfirmedResponse && <p className="muted">{remaining ? 'Стол удерживается ещё ' + Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0') : 'Время удержания истекло.'}</p>}
         <form className="stack-form" onSubmit={confirm}>
           <div className="reservation-summary">{visitDate(hold.startTime)} · {hold.guests} чел.</div>
-          <label>Телефон для связи<input type="tel" autoComplete="tel" required minLength={8} maxLength={30} value={phone} onChange={event => setPhone(event.target.value)} /></label>
-          <label>Пожелания<textarea maxLength={1000} rows={3} value={comment} onChange={event => setComment(event.target.value)} /></label>
+          <label>Телефон для связи<input type="tel" autoComplete="tel" required minLength={8} maxLength={30} value={phone} readOnly={unconfirmedResponse || busy} onChange={event => setPhone(event.target.value)} /></label>
+          <label>Пожелания<textarea maxLength={1000} rows={3} value={comment} readOnly={unconfirmedResponse || busy} onChange={event => setComment(event.target.value)} /></label>
           {actionError && <p role="alert" className="error-box">{actionError}</p>}
-          {remaining > 0
-            ? <button className="button button-primary" disabled={busy}>Подтвердить бронь</button>
+          {remaining > 0 || unconfirmedResponse
+            ? <button className="button button-primary" disabled={busy}>{unconfirmedResponse ? 'Проверить бронь' : 'Подтвердить бронь'}</button>
             : <button type="button" className="button button-primary" disabled={busy} onClick={closeHold}>Вернуться к выбору стола</button>}
         </form>
       </Dialog>}
-      {confirmation && <Dialog title="Бронь подтверждена" onClose={() => setConfirmation(null)}>
+      {confirmation && <Dialog title={confirmation.status === 'confirmed' ? 'Бронь подтверждена' : statusLabel[confirmation.status]} onClose={() => setConfirmation(null)}>
         <p>Стол {confirmation.tableNumber} · {visitDate(confirmation.startTime)} · {confirmation.guestsCount} чел.</p>
         <button className="button button-primary mt-5" onClick={() => { setConfirmation(null); setPersonal(true); }}>Мои брони</button>
       </Dialog>}

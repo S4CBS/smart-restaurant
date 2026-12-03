@@ -21,7 +21,8 @@ async function capture(page: Page, name: string) {
   }
 }
 
-test('guest books from the map, sees the reservation after reload and cancels it', async ({ page }) => {
+test('guest recovers a lost confirmation after the hold deadline and cancels the saved booking', async ({ page }) => {
+  await page.clock.install();
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Бронирование столика' })).toBeVisible();
   await login(page, 'guest');
@@ -32,13 +33,23 @@ test('guest books from the map, sees the reservation after reload and cancels it
   await page.getByRole('button', { name: 'Забронировать', exact: true }).click();
   await page.getByRole('textbox', { name: 'Телефон для связи' }).fill('+79995554433');
   await page.getByRole('textbox', { name: 'Пожелания' }).fill('Детский стульчик');
+  let dropConfirmation = true;
+  await page.route('**/api/v1/booking/reservations', async route => {
+    if (!dropConfirmation || route.request().method() !== 'POST') return route.fallback();
+    dropConfirmation = false;
+    const response = await route.fetch();
+    expect(response.status()).toBe(201);
+    await route.abort('connectionreset');
+  });
   await page.getByRole('button', { name: 'Подтвердить бронь' }).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Не удалось получить подтверждение');
+  await page.clock.fastForward('05:01');
+  await page.getByRole('button', { name: 'Проверить бронь' }).click();
   await expect(page.getByRole('dialog', { name: 'Бронь подтверждена' })).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: 'Мои брони' }).click();
   const booking = page.getByRole('article').filter({ hasText: 'Стол 1 · 2 чел.' });
   await expect(booking).toBeVisible();
-  await page.clock.install();
   await booking.getByRole('button', { name: 'Отменить' }).click();
   await page.clock.setSystemTime(new Date(dateAfter(2) + 'T18:00:01+03:00'));
   await page.clock.fastForward(1100);

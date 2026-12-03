@@ -150,13 +150,15 @@ test('guest reservations, concurrent holds, live updates, role isolation and pub
     } finally { expectStatus(await request('/v1/layout/lock', 'DELETE', undefined, constructor), 204); }
   } finally { socket.disconnect(); }
 
-  const created = await request(bookingPath, 'POST', { holdId: hold, guestPhone: '+79991234567', comment: 'У окна' }, owner);
-  expectStatus(created, 201);
-  const id = created.data.id;
+  const confirmation = { holdId: hold, guestPhone: '+79991234567', comment: 'У окна' };
+  const attempts = await Promise.all([1, 2].map(() => request(bookingPath, 'POST', confirmation, owner)));
+  assert.deepEqual(attempts.map(result => result.status).sort(), [200, 201]);
+  assert.deepEqual(attempts[0].data, attempts[1].data);
+  const id = attempts[0].data.id;
   assert.equal((await occupancy(start, manager)).data[table.id].reservation.id, id);
   assert.equal((await occupancy(start + 120 * 60_000, manager)).data[table.id].state, 'cleaning');
   assert.deepEqual((await occupancy(start + 135 * 60_000, manager)).data[table.id], { state: 'available' });
-  expectStatus(await request(bookingPath, 'POST', { holdId: hold, guestPhone: '+79991234567' }, owner), 409);
+  expectStatus(await request(bookingPath, 'POST', confirmation, owner === guest ? contender : guest), 409);
   expectStatus(await request(bookingPath + '/' + id + '/status', 'PATCH', { status: 'no_show' }, manager), 409);
   assert.equal((await available(slot(start + 134 * 60_000))).data[table.id], 'occupied');
   assert.equal((await available(slot(start + 135 * 60_000))).data[table.id], 'available');
@@ -192,6 +194,7 @@ test('guest reservations, concurrent holds, live updates, role isolation and pub
   expectStatus(await request(bookingPath + '/' + unknown.data.id + '/status', 'PATCH', { status: 'cancelled', reason: 'Гость позвонил' }, manager), 200);
   const audits = await request('/v1/admin/audit', 'GET', undefined, manager);
   expectStatus(audits, 200);
+  assert.equal(audits.data.filter((item: { action: string; entityId: string }) => item.action === 'CREATE_RESERVATION' && item.entityId === id).length, 1);
   assert.ok(audits.data.some((item: { action: string; entityId: string }) => item.action === 'MOVE_RESERVATION' && item.entityId === id));
 });
 
