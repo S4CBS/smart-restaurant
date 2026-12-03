@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import path from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 
 const dateAfter = (days: number) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' }).format(Date.now() + days * 86_400_000);
@@ -219,6 +220,41 @@ test('constructor can keep unsaved changes on navigation and discard them explic
   await expect(warning).toHaveCount(0);
   await page.getByRole('button', { name: 'Выйти из редактора' }).click();
   await expect(edit).toBeEnabled();
+});
+
+test('constructor can correct an invalid import and undo an imported floor plan', async ({ page }) => {
+  await page.goto('/');
+  await login(page, 'constructor');
+  await page.getByRole('button', { name: 'Конструктор', exact: true }).click();
+  await page.getByRole('button', { name: 'Редактировать схему' }).click();
+  await page.getByRole('button', { name: 'Этажи и зоны' }).click();
+  const floorName = page.getByLabel('Название этажа');
+  const original = await floorName.inputValue();
+  await floorName.fill('Текущая правка');
+  const downloaded = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Экспорт' }).click();
+  const file = await downloaded;
+  const floors = JSON.parse(await readFile(await file.path(), 'utf8'));
+  const upload = (json: string) => page.getByLabel('Импорт').setInputFiles({
+    name: 'Планировка.json', mimeType: 'application/json', buffer: Buffer.from(json),
+  });
+  await upload('[');
+  await expect(page.getByRole('alert')).toContainText('некорректный JSON');
+  const wrong = structuredClone(floors);
+  wrong[0].zones[0].floorId = randomUUID();
+  await upload(JSON.stringify(wrong));
+  await expect(page.getByRole('alert')).toContainText('floors[0].zones[0].floorId');
+  await expect(floorName).toHaveValue('Текущая правка');
+  floors[0].name = 'Импортированный зал';
+  await upload(JSON.stringify(floors));
+  await expect(floorName).toHaveValue('Импортированный зал');
+  const undo = page.getByRole('button', { name: 'Отменить действие' });
+  await undo.click();
+  await expect(floorName).toHaveValue('Текущая правка');
+  await undo.click();
+  await expect(floorName).toHaveValue(original);
+  await page.getByRole('button', { name: 'Выйти из редактора' }).click();
+  await expect(page.getByRole('button', { name: 'Редактировать схему' })).toBeVisible();
 });
 
 test('ending the current session returns to the public booking view and clears private input', async ({ page }) => {

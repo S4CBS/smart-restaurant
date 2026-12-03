@@ -115,6 +115,7 @@ test('guest reservations, concurrent holds, live updates, role isolation and pub
   }), 'GET', undefined, token);
   expectStatus(await occupancy(start, guest), 403);
   expectStatus(await request('/v1/layout/draft', 'GET', undefined, guest), 403);
+  expectStatus(await request('/v1/layout/validate', 'POST', floors, guest), 403);
   expectStatus(await request('/v1/admin/users', 'GET', undefined, manager), 403);
   expectStatus(await request(bookingPath, 'GET', undefined, constructor), 403);
   expectStatus(await request(bookingPath), 401);
@@ -168,6 +169,13 @@ test('guest reservations, concurrent holds, live updates, role isolation and pub
   try {
     expectStatus(await request('/v1/layout/lock', 'PUT', undefined, admin), 423);
     const draft = (await request('/v1/layout/draft', 'GET', undefined, constructor)).data;
+    const imported = structuredClone(draft.floors);
+    imported[0].name = 'Пробный импорт';
+    const validation = await request('/v1/layout/validate', 'POST', imported, constructor);
+    expectStatus(validation, 200);
+    assert.equal(validation.data[0].name, imported[0].name);
+    const unchanged = await request('/v1/layout/draft', 'GET', undefined, constructor);
+    assert.deepEqual(unchanged.data, draft);
     const destructive: MockFloor[] = structuredClone(draft.floors);
     destructive.forEach(floor => floor.zones.forEach(zone => { zone.tables = zone.tables.filter(item => item.id !== table.id); }));
     const rejected = await request('/v1/layout/publish', 'POST', { floors: destructive, version: draft.version, comment: 'Конфликт' }, constructor);

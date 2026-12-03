@@ -13,6 +13,9 @@ export const route = (handler: (req: Request, res: Response) => Promise<unknown>
   (req: Request, res: Response, next: NextFunction) => void handler(req, res).catch(next);
 
 export function handleError(error: Error, _req: Request, res: Response, _next: NextFunction) {
+  if ('type' in error && error.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'PAYLOAD_TOO_LARGE', message: 'Объём данных превышает 1 МБ. Уменьшите размер планировки.' });
+  }
   if (error instanceof HttpError) {
     return res.status(error.status).json({ error: error.code, message: error.message, details: error.details });
   }

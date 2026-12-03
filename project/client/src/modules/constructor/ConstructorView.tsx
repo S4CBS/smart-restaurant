@@ -384,24 +384,29 @@ export function Editor({ draft, leaveEditor, onExit }: { draft: Draft; leaveEdit
     URL.revokeObjectURL(link.href);
   };
 
-  const importJSON = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const importJSON = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      try {
-        const parsed = JSON.parse(String(event.target?.result));
-        if (Array.isArray(parsed) && parsed.length && parsed.every(floor => typeof floor.id === 'string' && Array.isArray(floor.zones) && floor.zones.every((zone: MockZone) => Array.isArray(zone.tables) && Array.isArray(zone.polygon) && zone.polygon.length >= 3))) {
-          pushState(parsed);
-          notify('Схема импортирована из файла');
-        } else {
-          notify('В файле нет корректной планировки.');
-        }
-      } catch {
-        notify('Не удалось прочитать JSON схемы');
-      }
-    };
-    reader.readAsText(file, 'UTF-8');
+    e.target.value = '';
+    if (!file || pending || preview || locked) return;
+    setPending(true);
+    setServerError('');
+    try {
+      const source = await file.text();
+      let parsed: unknown;
+      try { parsed = JSON.parse(source.replace(/^\uFEFF/, '')); }
+      catch { throw new Error('В файле «' + file.name + '» некорректный JSON. Проверьте кавычки, запятые и скобки.'); }
+      const imported = await api<MockFloor[]>('/v1/layout/validate', { method: 'POST', body: parsed });
+      pushState(imported);
+      setActiveFloorId(imported[0].id);
+      setZoneId('');
+      clearSelection();
+      setTool('select');
+      setPoints([]);
+      setWallStart(null);
+      notify('Схема импортирована из файла');
+    } catch (cause) {
+      setServerError(errorMessage(cause));
+    } finally { setPending(false); }
   };
 
   async function save(kind: 'draft' | 'publish' | 'restore', target?: number) {
@@ -623,10 +628,10 @@ export function Editor({ draft, leaveEditor, onExit }: { draft: Draft; leaveEdit
           <button type="button" onClick={exportJSON} className="inline-flex items-center gap-1.5 text-[12px] text-stone-600 underline-offset-2 hover:text-ink hover:underline">
             <Download className="h-3.5 w-3.5" aria-hidden="true" /> Экспорт
           </button>
-          <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] text-stone-600 underline-offset-2 hover:text-ink hover:underline">
+          {!preview && !locked && <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] text-stone-600 underline-offset-2 hover:text-ink hover:underline focus-within:outline">
             <Upload className="h-3.5 w-3.5" aria-hidden="true" /> Импорт
-            <input type="file" accept=".json" onChange={importJSON} className="hidden" />
-          </label>
+            <input type="file" accept=".json,application/json" onChange={importJSON} className="sr-only" />
+          </label>}
         </div>
       </div>
 

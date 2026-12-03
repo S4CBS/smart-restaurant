@@ -35,25 +35,36 @@ const geometry = z.array(z.object({ id, name: label, number: z.number().int().mi
 })).min(1).max(12).superRefine((floors, ctx) => {
   const identities = new Set<string>();
   const numbers = new Set<number>();
-  const add = (value: string) => {
-    if (identities.has(value)) ctx.addIssue({ code: 'custom', message: 'Повторяющийся идентификатор' });
+  const add = (value: string, path: (string | number)[]) => {
+    if (identities.has(value)) ctx.addIssue({ code: 'custom', path: [...path, 'id'], message: 'Повторяющийся идентификатор' });
     identities.add(value);
   };
-  for (const floor of floors) {
-    add(floor.id);
-    if (numbers.has(floor.number)) ctx.addIssue({ code: 'custom', message: 'Повторяющийся номер этажа' });
+  for (const [i, floor] of floors.entries()) {
+    add(floor.id, [i]);
+    if (numbers.has(floor.number)) ctx.addIssue({ code: 'custom', path: [i, 'number'], message: 'Повторяющийся номер этажа' });
     numbers.add(floor.number);
-    for (const area of floor.zones) {
-      add(area.id);
-      if (area.floorId !== floor.id) ctx.addIssue({ code: 'custom', message: 'Неверный этаж зоны' });
-      for (const seat of area.tables) {
-        add(seat.id);
-        if (seat.zoneId !== area.id) ctx.addIssue({ code: 'custom', message: 'Неверная зона стола' });
+    for (const [j, area] of floor.zones.entries()) {
+      const zonePath = [i, 'zones', j];
+      add(area.id, zonePath);
+      if (area.floorId !== floor.id) ctx.addIssue({ code: 'custom', path: [...zonePath, 'floorId'], message: 'Неверный этаж зоны' });
+      for (const [k, seat] of area.tables.entries()) {
+        const tablePath = [...zonePath, 'tables', k];
+        add(seat.id, tablePath);
+        if (seat.zoneId !== area.id) ctx.addIssue({ code: 'custom', path: [...tablePath, 'zoneId'], message: 'Неверная зона стола' });
       }
     }
   }
 });
 type Geometry = z.infer<typeof geometry>;
+layout.post('/validate', requireAuth, editors, route(async (req, res) => {
+  const result = geometry.safeParse(req.body, { error: z.locales.ru().localeError });
+  if (!result.success) {
+    const issue = result.error.issues[0];
+    const path = issue.path.reduce<string>((name, part) => typeof part === 'number' ? name + '[' + part + ']' : name + '.' + String(part), 'floors');
+    throw new HttpError(422, 'INVALID_LAYOUT', path + ' — ' + issue.message);
+  }
+  res.json(result.data);
+}));
 async function workspace(tx: Prisma.TransactionClient = prisma) {
   const state = await tx.layoutWorkspace.findUnique({ where: { id: 1 } });
   if (!state) throw new HttpError(503, 'LAYOUT_UNAVAILABLE', 'Планировка ещё не настроена.');
