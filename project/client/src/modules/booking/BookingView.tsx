@@ -4,6 +4,7 @@ import { api, ApiError } from '../../auth/api';
 import { useAuth } from '../../auth/AuthContext';
 import { FloorPlanSVG } from '../../components/FloorPlanSVG';
 import { Dialog } from '../../components/Dialog';
+import { guestMayCancel } from '../../../../shared/visit-rules';
 import type { MockFloor, MockTable } from '../../../../shared/floor-plan';
 import { errorMessage, seatCount, localDate, localTime, statusLabel, useLiveEvents, visitDate, visitSlot, type Availability, type Reservation } from '../../restaurant';
 
@@ -26,6 +27,7 @@ export function BookingView({ onSignIn }: { onSignIn: () => void }) {
   const [mode, setMode] = useState<'map' | 'list'>('map');
   const [personal, setPersonal] = useState(false);
   const [past, setPast] = useState(false);
+  const [now, setNow] = useState(Date.now);
   const [zoom, setZoom] = useState(1);
   const [hold, setHold] = useState<{ id: string; expiresAt: string; tableNumber: string; startTime: string; guests: number } | null>(null);
   const [remaining, setRemaining] = useState(0);
@@ -147,10 +149,18 @@ export function BookingView({ onSignIn }: { onSignIn: () => void }) {
 
   const availableCount = tables.filter(table => shownAvailability[table.id] === 'available').length;
   const showPersonal = personal && user?.role === 'guest';
+  useEffect(() => {
+    if (!showPersonal) return;
+    const tick = () => setNow(Date.now());
+    tick();
+    window.addEventListener('focus', tick);
+    const timer = window.setInterval(tick, 1000);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', tick); };
+  }, [showPersonal]);
   const personalItems = reservations.filter(item => {
-    const upcoming = ['confirmed', 'seated'].includes(item.status) && +new Date(item.endTime) > Date.now();
+    const upcoming = ['confirmed', 'seated'].includes(item.status) && +new Date(item.endTime) > now;
     return past ? !upcoming : upcoming;
-  });
+  }).sort((a, b) => past ? b.startTime.localeCompare(a.startTime) : a.startTime.localeCompare(b.startTime));
 
   return (
     <section aria-labelledby="booking-heading">
@@ -176,8 +186,9 @@ export function BookingView({ onSignIn }: { onSignIn: () => void }) {
           {personalItems.map(item => <article key={item.id} className="reservation-row">
             <div><strong>Стол {item.tableNumber} · {item.guestsCount} чел.</strong><p>{visitDate(item.startTime)} — {localTime(item.endTime)}</p></div>
             <span className="status-pill">{statusLabel[item.status]}</span>
-            {item.status === 'confirmed' && +new Date(item.startTime) - Date.now() >= 3_600_000 &&
-              <button className="button button-outline" onClick={() => { setActionError(''); setCancel(item); }}>Отменить</button>}
+            {item.status === 'confirmed' && !past && (guestMayCancel(item.startTime, now)
+              ? <button className="button button-outline" onClick={() => { setActionError(''); setCancel(item); }}>Отменить</button>
+              : <span className="muted">Для отмены свяжитесь с рестораном.</span>)}
           </article>)}
         </div>
       ) : (
@@ -266,7 +277,9 @@ export function BookingView({ onSignIn }: { onSignIn: () => void }) {
       {cancel && <Dialog title="Отменить бронирование?" onClose={() => { if (!busy) { setCancel(null); setActionError(''); } }}>
         <p>Стол {cancel.tableNumber} · {visitDate(cancel.startTime)}</p>
         {actionError && <p role="alert" className="error-box">{actionError}</p>}
-        <button className="button button-danger mt-5" disabled={busy} onClick={() => void cancelVisit()}>Отменить бронь</button>
+        {guestMayCancel(cancel.startTime, now)
+          ? <button className="button button-danger mt-5" disabled={busy} onClick={() => void cancelVisit()}>Отменить бронь</button>
+          : <p role="status">Время для онлайн-отмены истекло. Свяжитесь с рестораном.</p>}
       </Dialog>}
     </section>
   );

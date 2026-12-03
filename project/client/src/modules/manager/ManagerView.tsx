@@ -3,6 +3,7 @@ import { CalendarRange, LayoutGrid, List, Plus } from 'lucide-react';
 import type { MockFloor } from '../../../../shared/floor-plan';
 import { api } from '../../auth/api';
 import { Dialog } from '../../components/Dialog';
+import { mayMarkNoShow } from '../../../../shared/visit-rules';
 import { FloorPlanSVG } from '../../components/FloorPlanSVG';
 import { errorMessage, localDate, localTime, statusLabel, toInstant, useLiveEvents, visitDate, visitSlot, type Availability, type Reservation, type ReservationStatus } from '../../restaurant';
 
@@ -54,7 +55,7 @@ export function ManagerView() {
     ...(floor ? { floorId: floor.id } : {}), ...(zoneId ? { zoneId } : {}), ...(status ? { status } : {}),
   }).toString() : '';
   const shown = reservations.filter(item => (item.guestName + ' ' + item.guestPhone + ' ' + item.tableNumber).toLowerCase().includes(search.toLowerCase().trim()));
-  const late = (item: Reservation) => item.status === 'confirmed' && now >= +new Date(item.startTime) + 1_200_000;
+  const late = (item: Reservation) => item.status === 'confirmed' && mayMarkNoShow(item.startTime, now);
   const occupancy: Record<string, Availability> = Object.fromEntries(Object.entries(mapTables).map(([id, item]) =>
     [id, item.state === 'available' || item.state === 'disabled' ? item.state : 'occupied']));
   const inspectedTable = tables.find(table => table.id === mapTable);

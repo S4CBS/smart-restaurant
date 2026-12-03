@@ -6,6 +6,7 @@ import { HttpError, inventory, route } from '../http';
 import { requireAuth, requireRole } from '../middleware/auth';
 import { bookingChanged } from '../live';
 import { sendBookingEmail } from '../services/mailer';
+import { guestMayCancel, mayMarkNoShow } from '../../../shared/visit-rules';
 
 export const booking = Router();
 const staff = requireRole('manager', 'admin');
@@ -192,11 +193,11 @@ booking.patch('/reservations/:id/status', requireAuth, requireRole('guest', 'man
     const current = await tx.reservation.findUnique({ where: { id } });
     const guest = actor.role === 'guest';
     if (!current || (guest && current.userId !== actor.id)) throw new HttpError(404, 'NOT_FOUND', 'Бронь не найдена.');
-    if (guest && (status !== 'cancelled' || +current.startTime - Date.now() < 60 * 60_000)) {
+    if (guest && (status !== 'cancelled' || !guestMayCancel(current.startTime))) {
       throw new HttpError(403, 'CANCELLATION_WINDOW', 'Гость может отменить бронь не позднее чем за час до визита.');
     }
     const allowed = current.status === 'confirmed' && (status === 'cancelled' || status === 'seated' ||
-      (status === 'no_show' && Date.now() >= +current.startTime + 20 * 60_000))
+      (status === 'no_show' && mayMarkNoShow(current.startTime)))
       || current.status === 'seated' && status === 'completed';
     if (!allowed) throw new HttpError(409, 'INVALID_STATUS', 'Этот переход статуса сейчас недоступен.');
     if (!guest && status === 'cancelled' && !reason) throw new HttpError(422, 'REASON_REQUIRED', 'Укажите причину отмены.');

@@ -38,7 +38,14 @@ test('guest books from the map, sees the reservation after reload and cancels it
   await page.getByRole('button', { name: 'Мои брони' }).click();
   const booking = page.getByRole('article').filter({ hasText: 'Стол 1 · 2 чел.' });
   await expect(booking).toBeVisible();
+  await page.clock.install();
   await booking.getByRole('button', { name: 'Отменить' }).click();
+  await page.clock.setSystemTime(new Date(dateAfter(2) + 'T18:00:01+03:00'));
+  await page.clock.fastForward(1100);
+  await expect(page.getByRole('dialog')).toContainText('Время для онлайн-отмены истекло');
+  await expect(page.getByRole('button', { name: 'Отменить бронь' })).toHaveCount(0);
+  await page.clock.setSystemTime(new Date());
+  await page.clock.fastForward(1100);
   await page.getByRole('button', { name: 'Отменить бронь' }).click();
   await expect(booking).toHaveCount(0);
   await page.getByRole('button', { name: 'История' }).click();

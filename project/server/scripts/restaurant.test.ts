@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { io, type Socket } from 'socket.io-client';
 import { overlaps } from '../src/routes/booking';
+import { guestMayCancel, mayMarkNoShow } from '../../shared/visit-rules';
 import type { MockFloor } from '../../shared/floor-plan';
 
 const origin = process.env.TEST_URL ?? 'http://127.0.0.1:4180';
@@ -53,6 +54,18 @@ test('availability query reserves a strict 15-minute buffer at both boundaries',
     startTime: { lt: new Date('2027-01-01T22:15:00Z') },
     endTime: { gt: new Date('2027-01-01T19:45:00Z') },
   });
+});
+
+test('cancellation and no-show windows include their exact cutoffs', () => {
+  const start = new Date('2027-01-01T20:00:00Z');
+  const deadline = +start - 60 * 60_000;
+  assert.equal(guestMayCancel(start, deadline - 1), true);
+  assert.equal(guestMayCancel(start, deadline), true);
+  assert.equal(guestMayCancel(start, deadline + 1), false);
+  const missed = +start + 20 * 60_000;
+  assert.equal(mayMarkNoShow(start, missed - 1), false);
+  assert.equal(mayMarkNoShow(start, missed), true);
+  assert.equal(mayMarkNoShow(start, missed + 1), true);
 });
 
 test('registration, refresh rotation, session revocation and password reset', async () => {
