@@ -78,6 +78,7 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
   const [draggingTableId, setDraggingTableId] = useState<string | null>(null);
   const [draggingDecorId, setDraggingDecorId] = useState<string | null>(null);
   const [isRotating, setIsRotating] = useState(false);
+  const [rotationPreview, setRotationPreview] = useState<number | null>(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
   const [guides, setGuides] = useState<{ x?: number; y?: number }>({});
@@ -126,7 +127,7 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
       const table = floor.zones.flatMap((z) => z.tables).find((t) => t.id === draggingTableId);
       if (table) {
         const deg = (Math.atan2(p.y - (table.y + table.h / 2), p.x - (table.x + table.w / 2)) * 180) / Math.PI + 90;
-        onTableRotate(draggingTableId, ((Math.round(deg / 15) * 15) % 360 + 360) % 360);
+        setRotationPreview(((Math.round(deg / 15) * 15) % 360 + 360) % 360);
       }
       return;
     }
@@ -155,11 +156,13 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
   };
 
   const handleUp = () => {
+    if (isRotating && draggingTableId && rotationPreview !== null) onTableRotate?.(draggingTableId, rotationPreview);
     if (draggingTableId && dragPos && onTableDragEnd && !isRotating) onTableDragEnd(draggingTableId, dragPos.x, dragPos.y);
     if (draggingDecorId && dragPos && onDecorDragEnd) onDecorDragEnd(draggingDecorId, dragPos.x, dragPos.y);
     setDraggingTableId(null);
     setDraggingDecorId(null);
     setIsRotating(false);
+    setRotationPreview(null);
     setDragPos(null);
     setGuides({});
   };
@@ -498,6 +501,7 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
           const isDragging = draggingTableId === table.id && !isRotating;
           const x = isDragging && dragPos ? dragPos.x : table.x;
           const y = isDragging && dragPos ? dragPos.y : table.y;
+          const rotation = isRotating && draggingTableId === table.id ? rotationPreview ?? table.rotation : table.rotation;
           const clickable = Boolean(onTableClick);
           const fill = mode === 'booking'
             ? ({ available: '#2a6149', optimal: '#2a6149', occupied: '#87413a', not_suitable: '#776b59', neutral: '#776b59', disabled: '#5d675f', blocked: '#5d675f' })[status]
@@ -510,7 +514,7 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
               tabIndex={clickable ? 0 : -1}
               aria-label={`Стол ${table.number}, ${seatCount(table.seats)}, ${STATUS_TEXT[status] || 'свободен'}`}
               {...(clickable ? { 'aria-pressed': isSelected } : {})}
-              transform={`translate(${x} ${y}) rotate(${table.rotation}, ${table.w / 2}, ${table.h / 2})`}
+              transform={`translate(${x} ${y}) rotate(${rotation}, ${table.w / 2}, ${table.h / 2})`}
               className={`group ${clickable ? 'cursor-pointer' : 'cursor-default'} outline-none`}
               opacity={tone.dim}
               onPointerDown={(e) => beginTableDrag(e, table)}

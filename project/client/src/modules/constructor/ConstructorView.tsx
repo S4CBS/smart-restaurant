@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { MockDecor, MockFloor, MockTable, MockZone } from '../../../../shared/floor-plan';
-import type { Draft } from './ConstructorShell';
+import type { Draft, LeaveEditor } from './ConstructorShell';
 import { FloorSettings } from './FloorSettings';
 import { api } from '../../auth/api';
 import { Dialog } from '../../components/Dialog';
@@ -90,7 +90,7 @@ const HINTS: Partial<Record<Tool, string>> = {
 
 interface Release { revision: number; createdAt: string; comment: string }
 
-export function Editor({ draft, onExit }: { draft: Draft; onExit: () => void }) {
+export function Editor({ draft, leaveEditor, onExit }: { draft: Draft; leaveEditor: LeaveEditor; onExit: () => void }) {
   const [version, setVersion] = useState(draft.version);
   const [pending, setPending] = useState(false);
   const [locked, setLocked] = useState(false);
@@ -109,6 +109,19 @@ export function Editor({ draft, onExit }: { draft: Draft; onExit: () => void }) 
     return () => { current = false; window.clearInterval(timer); };
   }, []);
   const [floors, setFloors] = useState<MockFloor[]>(draft.floors);
+  const [savedGeometry, setSavedGeometry] = useState(() => JSON.stringify(draft.floors));
+  const geometry = useMemo(() => JSON.stringify(floors), [floors]);
+  const dirty = geometry !== savedGeometry;
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
   const [activeFloorId, setActiveFloorId] = useState(draft.floors[0].id);
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const [selectedDecorId, setSelectedDecorId] = useState<string | null>(null);
@@ -141,6 +154,7 @@ export function Editor({ draft, onExit }: { draft: Draft; onExit: () => void }) 
   };
 
   const pushState = (next: MockFloor[]) => {
+    if (JSON.stringify(next) === geometry) return;
     const trimmed = history.slice(0, historyIndex + 1);
     trimmed.push(next);
     if (trimmed.length > 30) trimmed.shift();
@@ -219,13 +233,9 @@ export function Editor({ draft, onExit }: { draft: Draft; onExit: () => void }) 
     );
 
   const rotateTable = (tableId: string, rotation: number) =>
-    setFloors((prev) =>
-      prev.map((fl) =>
-        fl.id === activeFloorId
-          ? { ...fl, zones: fl.zones.map((z) => ({ ...z, tables: z.tables.map((t) => (t.id === tableId ? { ...t, rotation } : t)) })) }
-          : fl
-      )
-    );
+    pushState(patchFloor(fl => ({ ...fl, zones: fl.zones.map(z => ({
+      ...z, tables: z.tables.map(t => t.id === tableId ? { ...t, rotation } : t),
+    })) })));
 
   const updateTable = (patch: Partial<MockTable>) => {
     if (!selectedTableId) return;
@@ -396,12 +406,14 @@ export function Editor({ draft, onExit }: { draft: Draft; onExit: () => void }) 
 
   async function save(kind: 'draft' | 'publish' | 'restore', target?: number) {
     if (pending || locked) return;
+    if (kind === 'restore' && dirty && !window.confirm('Заменить несохранённые изменения выбранной ревизией?')) return;
     setPending(true);
     setServerError('');
     try {
       if (kind === 'draft') {
         const data = await api<{ version: number }>('/v1/layout/draft', { method: 'PUT', body: { floors, version } });
         setVersion(data.version);
+        setSavedGeometry(geometry);
         notify('Черновик сохранён');
       } else {
         const data = kind === 'publish'
@@ -409,6 +421,7 @@ export function Editor({ draft, onExit }: { draft: Draft; onExit: () => void }) 
           : await api<Draft>('/v1/layout/revisions/' + target + '/restore', { method: 'POST', body: { version } });
         setVersion(data.version);
         setRevision(data.revision);
+        setSavedGeometry(kind === 'restore' ? JSON.stringify(data.floors) : geometry);
         setIsPublishOpen(false);
         setReleases(null);
         if (kind === 'restore') {
@@ -429,48 +442,36 @@ export function Editor({ draft, onExit }: { draft: Draft; onExit: () => void }) 
   }
 
   async function exit() {
-    if (pending) return;
+    if (pending) return false;
+    if (dirty && !window.confirm('Выйти без сохранения изменений планировки?')) return false;
     setPending(true);
     try {
       await api('/v1/layout/lock', { method: 'DELETE' });
       onExit();
-    } catch (cause) { setServerError(errorMessage(cause)); } finally { setPending(false); }
+      return true;
+    } catch (cause) { setServerError(errorMessage(cause)); return false; } finally { setPending(false); }
   }
 
-  const renameDecor = (label: string) => {
-    if (!selectedDecor) return;
-    setFloors((prev) =>
-      prev.map((fl) => ({
-        ...fl,
-        zones: fl.zones.map((z) => ({
-          ...z,
-          decors: (z.decors || []).map((d) => (d.id === selectedDecor.id ? { ...d, label } : d)),
-        })),
-      }))
-    );
-  };
+  useLayoutEffect(() => {
+    leaveEditor.current = exit;
+    return () => { leaveEditor.current = null; };
+  });
 
-  const rotateDecor = (rotation: number) => {
+  const updateDecor = (patch: Partial<MockDecor>) => {
     if (!selectedDecor) return;
-    setFloors((prev) =>
-      prev.map((fl) => ({
-        ...fl,
-        zones: fl.zones.map((z) => ({
-          ...z,
-          decors: (z.decors || []).map((d) => (d.id === selectedDecor.id ? { ...d, rotation } : d)),
-        })),
-      }))
-    );
+    pushState(patchFloor(fl => ({ ...fl, zones: fl.zones.map(z => z.decors ? ({
+      ...z, decors: z.decors.map(d => d.id === selectedDecor.id ? { ...d, ...patch } : d),
+    }) : z) })));
   };
 
   const renameLabel = (text: string) => {
     if (!selectedLabelId) return;
-    setFloors((prev) => prev.map((fl) => (fl.id === activeFloorId ? { ...fl, labels: (fl.labels || []).map((l) => (l.id === selectedLabelId ? { ...l, text } : l)) } : fl)));
+    pushState(patchFloor(fl => ({ ...fl, labels: (fl.labels || []).map(l => l.id === selectedLabelId ? { ...l, text } : l) })));
   };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (locked || preview || isPublishOpen || releases || (e.target instanceof HTMLElement && e.target.matches('input, textarea, select, [contenteditable]'))) return;
+      if (pending || locked || preview || isPublishOpen || releases || (e.target instanceof HTMLElement && e.target.matches('input, textarea, select, [contenteditable]'))) return;
       const mod = e.ctrlKey || e.metaKey;
       if (e.key === 'Escape') {
         setTool('select');
@@ -509,7 +510,7 @@ export function Editor({ draft, onExit }: { draft: Draft; onExit: () => void }) 
             : 'Параметры';
 
   return (
-    <section aria-labelledby="constructor-heading" className="space-y-6">
+    <section aria-labelledby="constructor-heading" className="space-y-6" inert={pending} aria-busy={pending}>
       <header className="flex flex-col gap-5 border-b border-stone-200 pb-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <div className="flex items-baseline gap-3">
@@ -517,6 +518,7 @@ export function Editor({ draft, onExit }: { draft: Draft; onExit: () => void }) 
               Схема зала
             </h1>
             <span className="text-[12px] text-stone-500">ревизия #{revision}</span>
+            {dirty && <span className="text-[12px]">Есть несохранённые изменения</span>}
           </div>
           <p className="mt-2 max-w-[62ch] text-[13.5px] leading-relaxed text-stone-600">
             Стройте зал как в конструкторе: стены, двери, окна, столы, мебель и подписи. Перетаскивайте объекты, меняйте параметры справа.
@@ -836,7 +838,7 @@ export function Editor({ draft, onExit }: { draft: Draft; onExit: () => void }) 
                   <input
                     type="text"
                     value={selectedDecor.label}
-                    onChange={(e) => renameDecor(e.target.value)}
+                    onChange={(e) => updateDecor({ label: e.target.value })}
                     className="w-full rounded-[2px] border border-stone-300 bg-white px-3 py-2 text-[13px] text-ink focus:border-stone-900 focus:outline-none"
                   />
                 </label>
@@ -845,7 +847,7 @@ export function Editor({ draft, onExit }: { draft: Draft; onExit: () => void }) 
                     <span className="text-[12px] text-stone-500">Поворот</span>
                     <span className="text-[12px] tabular-nums text-stone-600">{selectedDecor.rotation || 0}°</span>
                   </div>
-                  <input type="range" min={0} max={345} step={15} value={selectedDecor.rotation || 0} onChange={(e) => rotateDecor(parseInt(e.target.value, 10))} className="w-full accent-stone-900" />
+                  <input type="range" min={0} max={345} step={15} value={selectedDecor.rotation || 0} onChange={(e) => updateDecor({ rotation: Number(e.target.value) })} className="w-full accent-stone-900" />
                 </div>
                 <button type="button" onClick={deleteSelected} className="flex w-full items-center justify-center gap-1.5 rounded-[2px] border border-stone-300 px-3 py-2 text-[12.5px] text-stone-700 transition-colors hover:bg-rose-50 hover:text-rose-800">
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Удалить объект

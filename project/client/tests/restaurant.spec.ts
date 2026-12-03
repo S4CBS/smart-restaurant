@@ -150,6 +150,77 @@ test('constructor can load, save and publish while another employee browses in r
   await second.close();
 });
 
+test('constructor can keep unsaved changes on navigation and discard them explicitly', async ({ page }) => {
+  await page.goto('/');
+  await login(page, 'constructor');
+  const constructor = page.getByRole('button', { name: 'Конструктор', exact: true });
+  const edit = page.getByRole('button', { name: 'Редактировать схему' });
+  const settings = page.getByRole('button', { name: 'Этажи и зоны' });
+  const name = page.getByLabel('Название этажа');
+  const warning = page.getByText('Есть несохранённые изменения');
+  await constructor.click();
+  await edit.click();
+  const table = page.getByRole('button', { name: /^Стол 1,/ });
+  await table.click();
+  const transform = await table.getAttribute('transform');
+  const handle = table.locator('circle').filter({ has: page.locator('title', { hasText: 'Поворот стола' }) });
+  const bounds = await handle.boundingBox();
+  if (!bounds || !transform) throw new Error('Не найдена ручка поворота стола');
+  const x = bounds.x + bounds.width / 2;
+  const y = bounds.y + bounds.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 32, y + 28, { steps: 6 });
+  await page.mouse.up();
+  await expect(table).not.toHaveAttribute('transform', transform);
+  await page.getByRole('button', { name: 'Отменить действие' }).click();
+  await expect(table).toHaveAttribute('transform', transform);
+  await expect(warning).toHaveCount(0);
+  await settings.click();
+  const original = await name.inputValue();
+  await name.fill('Пробный зал');
+  await expect(warning).toBeVisible();
+  await page.getByRole('button', { name: 'Отменить действие' }).click();
+  await expect(warning).toHaveCount(0);
+  await page.getByRole('button', { name: 'Повторить действие' }).click();
+  const booking = page.getByRole('button', { name: 'Бронирование', exact: true });
+  page.once('dialog', async dialog => {
+    expect(dialog.type()).toBe('confirm');
+    await dialog.dismiss();
+  });
+  await booking.click();
+  await expect(name).toHaveValue('Пробный зал');
+
+  const reload = page.waitForEvent('dialog');
+  await page.evaluate(() => { setTimeout(() => location.reload(), 0); });
+  const dialog = await reload;
+  expect(dialog.type()).toBe('beforeunload');
+  await dialog.dismiss();
+  await expect(name).toHaveValue('Пробный зал');
+
+  page.once('dialog', dialog => dialog.accept());
+  await booking.click();
+  await expect(page.getByRole('heading', { name: 'Бронирование столика' })).toBeVisible();
+  await constructor.click();
+  await edit.click();
+  await settings.click();
+  await expect(name).toHaveValue(original);
+  await name.fill('Черновик этажа');
+  const save = page.getByRole('button', { name: 'Сохранить черновик' });
+  await page.route('**/api/v1/layout/draft', route => route.abort('connectionreset'), { times: 1 });
+  await save.click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(warning).toBeVisible();
+  await expect(name).toHaveValue('Черновик этажа');
+  await save.click();
+  await expect(warning).toHaveCount(0);
+  await name.fill(original);
+  await save.click();
+  await expect(warning).toHaveCount(0);
+  await page.getByRole('button', { name: 'Выйти из редактора' }).click();
+  await expect(edit).toBeEnabled();
+});
+
 test('ending the current session returns to the public booking view and clears private input', async ({ page }) => {
   await page.goto('/');
   await login(page, 'guest');

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MutableRefObject } from 'react';
 import { api } from '../../auth/api';
 import { FloorPlanSVG } from '../../components/FloorPlanSVG';
 import { errorMessage, useLiveEvents } from '../../restaurant';
@@ -7,7 +7,9 @@ import type { MockFloor } from '../../../../shared/floor-plan';
 
 export interface Draft { floors: MockFloor[]; version: number; revision: number; locked?: boolean }
 
-export function ConstructorView() {
+export type LeaveEditor = MutableRefObject<(() => Promise<boolean>) | null>;
+
+export function ConstructorView({ leaveEditor }: { leaveEditor: LeaveEditor }) {
   const { layout } = useLiveEvents();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [editing, setEditing] = useState(false);
@@ -31,16 +33,28 @@ export function ConstructorView() {
   }, [editing, draft?.locked]);
 
   async function begin() {
+    if (busy) return;
+    leaveEditor.current = async () => false;
     setBusy(true);
     setError('');
+    let acquired = false;
     try {
       await api('/v1/layout/lock', { method: 'PUT' });
+      acquired = true;
       setDraft(await api<Draft>('/v1/layout/draft'));
       setEditing(true);
-    } catch (cause) { setError(errorMessage(cause)); } finally { setBusy(false); }
+    } catch (cause) {
+      try {
+        if (acquired) await api('/v1/layout/lock', { method: 'DELETE' });
+        setError(errorMessage(cause));
+      } catch (releaseError) {
+        setError(errorMessage(cause) + ' ' + errorMessage(releaseError));
+      }
+      leaveEditor.current = null;
+    } finally { setBusy(false); }
   }
 
-  if (editing && draft) return <Editor draft={draft} onExit={() => setEditing(false)} />;
+  if (editing && draft) return <Editor draft={draft} leaveEditor={leaveEditor} onExit={() => setEditing(false)} />;
   const floor = draft?.floors.find(item => item.id === floorId) ?? draft?.floors[0];
   return <section className="staff-page">
     <header className="staff-heading">

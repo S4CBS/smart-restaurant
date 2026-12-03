@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, LogOut, Shield } from 'lucide-react';
 import { ConstructorView } from './modules/constructor/ConstructorShell';
 import { BookingView } from './modules/booking/BookingView';
@@ -36,11 +36,19 @@ function Shell() {
   const [sessionsOpen, setSessionsOpen] = useState(false);
   const [bookingSession, setBookingSession] = useState(0);
   const [logoutError, setLogoutError] = useState('');
+  const leaveEditor = useRef<(() => Promise<boolean>) | null>(null);
   const tabs: Tab[] = permissions.get(user?.role ?? '') ?? ['booking'];
   const current = tabs.includes(tab) ? tab : 'booking';
   const showAuth = ready && !user && signIn;
 
+  async function navigate(next: Tab) {
+    if (next === current) return;
+    if (leaveEditor.current && !await leaveEditor.current()) return;
+    setTab(next);
+  }
+
   async function signOut() {
+    if (leaveEditor.current && !await leaveEditor.current()) return;
     setLogoutError('');
     try {
       await logout();
@@ -56,9 +64,9 @@ function Shell() {
       <a href="#main" className="skip-link">Перейти к содержимому</a>
       <header className="site-header">
         <div className="shell-wrap header-content">
-          <button type="button" className="brand-button" onClick={() => setTab('booking')}><Brand /></button>
+          <button type="button" className="brand-button" onClick={() => void navigate('booking')}><Brand /></button>
           {tabs.length > 1 && <nav aria-label="Разделы ресторана" className="site-nav">
-            {tabs.map(section => <button key={section} aria-current={current === section ? 'page' : undefined} onClick={() => setTab(section)}>{labels[section]}</button>)}
+            {tabs.map(section => <button key={section} aria-current={current === section ? 'page' : undefined} onClick={() => void navigate(section)}>{labels[section]}</button>)}
           </nav>}
           <div className="account-actions">
             {user ? <>
@@ -73,7 +81,7 @@ function Shell() {
         {logoutError && !sessionsOpen && <p className="error-box" role="alert">{logoutError}</p>}
         {current === 'booking' && <BookingView key={bookingSession} onSignIn={() => setSignIn(true)} />}
         {current === 'manager' && <ManagerView />}
-        {current === 'constructor' && <ConstructorView />}
+        {current === 'constructor' && <ConstructorView leaveEditor={leaveEditor} />}
         {current === 'admin' && <AdminView />}
       </main>
       <footer className="site-footer"><div className="shell-wrap"><span>Maison Lumière</span><span>Малая Бронная, 4 · Москва</span></div></footer>
