@@ -38,8 +38,10 @@ jobs:
       DEV_RETURN_CODES: 'true'
       SEED_DEMO: 'true'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: npm
@@ -80,14 +82,14 @@ jobs:
         run: npm test
       - name: Keep browser traces
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: playwright-traces
           path: project/client/test-results
           if-no-files-found: ignore
       - name: Keep verified frontend build
         if: success()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: restaurant-web
           path: project/client/dist
