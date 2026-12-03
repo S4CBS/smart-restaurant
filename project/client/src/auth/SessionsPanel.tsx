@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from './api';
+import { Dialog } from '../components/Dialog';
 
 type Session = {
   id: string;
@@ -20,7 +21,7 @@ const deviceName = (ua: string) => {
   return `${browser} · ${os}`;
 };
 
-export const SessionsPanel: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
+export const SessionsPanel: React.FC<{ logoutError: string; onClose: () => void; onSignOut: () => Promise<void> }> = ({ logoutError, onClose, onSignOut }) => {
   const [sessions, setSessions] = useState<Session[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -36,19 +37,8 @@ export const SessionsPanel: React.FC<{ open: boolean; onClose: () => void }> = (
   }, []);
 
   useEffect(() => {
-    if (!open) return;
-    setSessions(null);
     void load();
-  }, [open, load]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
+  }, [load]);
 
   const revoke = async (id: string) => {
     setBusy(id);
@@ -75,22 +65,13 @@ export const SessionsPanel: React.FC<{ open: boolean; onClose: () => void }> = (
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/55 p-4" role="dialog" aria-modal="true" aria-labelledby="sessions-title">
-      <div className="w-full max-w-[560px] rounded-[3px] border border-stone-300 bg-stone-50">
-        <div className="flex items-start justify-between gap-4 border-b border-stone-200 px-6 py-5">
-          <div>
-            <h2 id="sessions-title" className="text-[20px] text-ink">Активные сессии</h2>
-            <p className="mt-1 text-[12px] text-stone-500">Каждое устройство входит отдельно. Сессию можно завершить в любой момент.</p>
-          </div>
-          <button type="button" onClick={onClose} aria-label="Закрыть" className="rounded-[2px] border border-stone-300 px-2 py-1 text-[13px] text-stone-600 hover:bg-stone-100">
-            ✕
-          </button>
-        </div>
+    <Dialog title="Активные сессии" onClose={onClose}>
+        {logoutError && <p role="alert" className="error-box">{logoutError}</p>}
 
         <div className="max-h-[60vh] overflow-auto px-6 py-4">
-          {error && <div className="mb-3 border-l-2 border-rose-700 bg-rose-50 px-3 py-2 text-[12px] text-rose-900">{error}</div>}
+          {error && <p role="alert" className="error-box">{error} <button className="text-button" onClick={load}>Повторить</button></p>}
 
-          {sessions === null && <p className="py-6 text-center text-[12.5px] text-stone-500">Загружаем сессии…</p>}
+          {sessions === null && !error && <p role="status" className="muted">Загружаем сессии…</p>}
 
           {sessions?.length === 0 && <p className="py-6 text-center text-[12.5px] text-stone-500">Активных сессий нет.</p>}
 
@@ -108,11 +89,11 @@ export const SessionsPanel: React.FC<{ open: boolean; onClose: () => void }> = (
                 </div>
                 <button
                   type="button"
-                  disabled={busy === s.id}
-                  onClick={() => revoke(s.id)}
+                  disabled={busy !== null}
+                  onClick={() => s.current ? onSignOut() : revoke(s.id)}
                   className="shrink-0 rounded-[2px] border border-stone-300 px-2.5 py-1 text-[11.5px] text-stone-700 transition-colors hover:bg-rose-50 hover:text-rose-800 disabled:opacity-50"
                 >
-                  {busy === s.id ? '…' : 'Завершить'}
+                  {s.current ? 'Выйти' : busy === s.id ? '…' : 'Завершить'}
                 </button>
               </li>
             ))}
@@ -123,7 +104,7 @@ export const SessionsPanel: React.FC<{ open: boolean; onClose: () => void }> = (
           <button
             type="button"
             onClick={revokeOthers}
-            disabled={busy === 'others' || !sessions || sessions.length < 2}
+            disabled={busy !== null || !sessions || sessions.length < 2}
             className="rounded-[2px] border border-stone-300 px-3 py-2 text-[12.5px] text-stone-700 transition-colors hover:bg-stone-100 disabled:opacity-40"
           >
             Завершить другие сессии
@@ -132,7 +113,6 @@ export const SessionsPanel: React.FC<{ open: boolean; onClose: () => void }> = (
             Готово
           </button>
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 };

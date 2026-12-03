@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, setAccessToken, tryRefresh } from './api';
+import { api, ApiError, setAccessToken, tryRefresh } from './api';
 
 export type AuthUser = { id: string; name: string; email: string; role: string };
 
@@ -81,10 +81,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = useCallback(async () => {
     try {
       await api('/auth/logout', { method: 'POST' });
-    } finally {
-      setAccessToken(null);
-      setUser(null);
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 401)) throw error;
     }
+    setAccessToken(null);
+    setUser(null);
   }, []);
 
   const refreshUser = useCallback(async () => {

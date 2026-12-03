@@ -12,23 +12,13 @@
 ## 🛠 Технологический стек
 
 - **Frontend**: React, TypeScript, Vite, SVG-рендерер `<FloorPlanSVG>`, Socket.IO Client
-- **Backend**: Node.js, Express / NestJS, TypeScript, Socket.IO
+- **Backend**: Node.js, Express, TypeScript, Socket.IO
 - **База данных**: PostgreSQL, Prisma ORM
-- **Тестирование**: Vitest, Supertest
+- **Тестирование**: Node Test Runner, Playwright
 
-## 🚀 Быстрый старт (планируемый запуск)
+## 🚀 Быстрый старт
 
-```bash
-# Клонирование репозитория
-git clone https://github.com/S4CBS/smart-restaurant.git
-cd smart-restaurant
-
-# Установка зависимостей
-npm install
-
-# Запуск в режиме разработки
-npm run dev
-```
+[Запуск frontend и backend, миграции и автотесты](project/README.md) · [Итоговый дизайн в Figma](https://www.figma.com/design/Kt17LNRVi8elqWo0x8lAQj/Untitled?node-id=139-185) · [Снимки интерфейса](project/client/README.md) · [Карта изменений](memory.md)
 
 ## 📡 Ключевые модули и API
 
@@ -62,4 +52,3 @@ npm run dev
 - **Назаров Илья** (@kuradikotto, [@cruddykot](https://github.com/cruddykot)) — Системный аналитик
 - **Лучинин Иван** (@luchinin07, [@Faust-hi](https://github.com/Faust-hi)) — QA Engineer / Backend разработчик
 - **Михайлова София** (@V37VET, [@saintssinner](https://github.com/saintssinner)) — UI/UX Дизайнер
-
