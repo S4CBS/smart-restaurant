@@ -1,9 +1,15 @@
 import 'dotenv/config';
 
+const production = process.env.NODE_ENV === 'production';
+if (production && [process.env.JWT_SECRET, process.env.CODE_SECRET].some(value => !value || value.length < 32)) {
+  throw new Error('Configure JWT_SECRET and CODE_SECRET with at least 32 characters.');
+}
+
 const bool = (value: string | undefined, fallback = false) =>
   value == null ? fallback : ['1', 'true', 'yes', 'on'].includes(value.toLowerCase());
 
 export const config = {
+  trustProxy: Number(process.env.TRUST_PROXY ?? 0),
   port: Number(process.env.PORT ?? 4000),
   databaseUrl: process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@127.0.0.1:5432/restaurant?schema=public',
   jwtSecret: process.env.JWT_SECRET ?? 'dev-only-secret-change-me',
@@ -12,7 +18,7 @@ export const config = {
   codeSecret: process.env.CODE_SECRET ?? 'dev-code-secret-change-me',
   codeTtlMinutes: Number(process.env.CODE_TTL_MINUTES ?? 10),
   codeMaxAttempts: Number(process.env.CODE_MAX_ATTEMPTS ?? 5),
-  devReturnCodes: bool(process.env.DEV_RETURN_CODES, true),
+  devReturnCodes: !production && bool(process.env.DEV_RETURN_CODES, true),
   webOrigins: (process.env.WEB_ORIGINS ?? 'http://localhost:3000,http://localhost:4173,http://localhost:5177,http://127.0.0.1:4173')
     .split(',')
     .map((o) => o.trim())

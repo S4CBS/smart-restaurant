@@ -1,11 +1,13 @@
-import React, { useRef, useState } from 'react';
-import { MockDecor, MockFloor, MockTable } from '../mockData';
+import React, { useId, useRef, useState } from 'react';
+import type { MockDecor, MockFloor, MockTable } from '../../../shared/floor-plan';
+import { seatCount, type Availability } from '../restaurant';
 
 interface FloorPlanSVGProps {
   floor: MockFloor;
   selectedTableId?: string | null;
   mode: 'constructor' | 'booking' | 'manager';
-  availabilityMap?: Record<string, 'available' | 'optimal' | 'occupied' | 'not_suitable'>;
+  availabilityMap?: Record<string, Availability | 'optimal'>;
+  draftPolygon?: { x: number; y: number }[];
   zoom?: number;
   pan?: { x: number; y: number };
   gridSnap?: number;
@@ -20,22 +22,23 @@ interface FloorPlanSVGProps {
   onDecorDragEnd?: (decorId: string, newX: number, newY: number) => void;
 }
 
-type Status = 'available' | 'optimal' | 'occupied' | 'not_suitable';
+type Status = Availability | 'optimal' | 'neutral' | 'blocked';
 
 const STATUS_TEXT: Record<string, string> = {
   available: 'свободен',
   optimal: 'свободен, подходит по размеру',
   occupied: 'занят',
   not_suitable: 'не подходит',
-  neutral: 'свободен',
+  neutral: 'доступность уточняется',
   blocked: 'не бронируется',
+  disabled: 'не бронируется',
 };
 
 /** Цвета столешницы и обводки по состоянию */
 function tableTone(status: Status, mode: string) {
   if (mode === 'booking') {
     if (status === 'occupied') return { stroke: '#8C3B35', width: 2.6, overlay: '#8C3B35', overlayOpacity: 0.28, dashed: false, dim: 1 };
-    if (status === 'not_suitable') return { stroke: '#8C8069', width: 1.4, overlay: '#8C8069', overlayOpacity: 0, dashed: true, dim: 0.45 };
+    if (status === 'not_suitable') return { stroke: '#8C8069', width: 1.4, overlay: '#8C8069', overlayOpacity: 0, dashed: true, dim: 0.85 };
     if (status === 'optimal') return { stroke: '#2E5A45', width: 2.6, overlay: '', overlayOpacity: 0, dashed: false, dim: 1 };
     return { stroke: '#3A2E24', width: 2, overlay: '', overlayOpacity: 0, dashed: false, dim: 1 };
   }
@@ -54,6 +57,7 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
   selectedTableId,
   mode,
   availabilityMap = {},
+  draftPolygon = [],
   zoom = 1,
   pan = { x: 0, y: 0 },
   gridSnap = 10,
@@ -67,6 +71,9 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
   onDecorClick,
   onDecorDragEnd,
 }) => {
+  const patternId = useId();
+  const canvasWidth = floor.width ?? 960;
+  const canvasHeight = floor.height ?? 560;
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [draggingTableId, setDraggingTableId] = useState<string | null>(null);
   const [draggingDecorId, setDraggingDecorId] = useState<string | null>(null);
@@ -75,12 +82,14 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
 
   const toLocal = (e: React.MouseEvent) => {
-    const rect = svgRef.current!.getBoundingClientRect();
-    return { x: (e.clientX - rect.left - pan.x) / zoom, y: (e.clientY - rect.top - pan.y) / zoom };
+    const svg = svgRef.current!;
+    const transform = svg.getScreenCTM();
+    const point = new DOMPoint(e.clientX, e.clientY);
+    return transform ? point.matrixTransform(transform.inverse()) : point;
   };
 
-  const beginTableDrag = (e: React.MouseEvent, table: MockTable) => {
-    if (mode !== 'constructor') return;
+  const beginTableDrag = (e: React.PointerEvent, table: MockTable) => {
+    if (mode !== 'constructor' || tool !== 'select' || e.button !== 0) return;
     e.stopPropagation();
     const p = toLocal(e);
     setDraggingTableId(table.id);
@@ -88,14 +97,14 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
     setDragPos({ x: table.x, y: table.y });
   };
 
-  const beginRotate = (e: React.MouseEvent, table: MockTable) => {
+  const beginRotate = (e: React.PointerEvent, table: MockTable) => {
     e.stopPropagation();
     setIsRotating(true);
     setDraggingTableId(table.id);
   };
 
-  const beginDecorDrag = (e: React.MouseEvent, decor: MockDecor) => {
-    if (mode !== 'constructor') return;
+  const beginDecorDrag = (e: React.PointerEvent, decor: MockDecor) => {
+    if (mode !== 'constructor' || tool !== 'select' || e.button !== 0) return;
     e.stopPropagation();
     const p = toLocal(e);
     setDraggingDecorId(decor.id);
@@ -103,7 +112,7 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
     setDragPos({ x: decor.x, y: decor.y });
   };
 
-  const handleMove = (e: React.MouseEvent) => {
+  const handleMove = (e: React.PointerEvent) => {
     if (!svgRef.current) return;
     const p = toLocal(e);
     const snap = gridSnap > 0 ? gridSnap : 1;
@@ -118,15 +127,15 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
     }
     if (draggingTableId) {
       setDragPos({
-        x: Math.max(10, Math.min(940, Math.round((p.x - dragOffset.x) / snap) * snap)),
-        y: Math.max(10, Math.min(540, Math.round((p.y - dragOffset.y) / snap) * snap)),
+        x: Math.max(10, Math.min(canvasWidth - 10, Math.round((p.x - dragOffset.x) / snap) * snap)),
+        y: Math.max(10, Math.min(canvasHeight - 10, Math.round((p.y - dragOffset.y) / snap) * snap)),
       });
       return;
     }
     if (draggingDecorId) {
       setDragPos({
-        x: Math.max(10, Math.min(940, Math.round((p.x - dragOffset.x) / snap) * snap)),
-        y: Math.max(10, Math.min(540, Math.round((p.y - dragOffset.y) / snap) * snap)),
+        x: Math.max(10, Math.min(canvasWidth - 10, Math.round((p.x - dragOffset.x) / snap) * snap)),
+        y: Math.max(10, Math.min(canvasHeight - 10, Math.round((p.y - dragOffset.y) / snap) * snap)),
       });
     }
   };
@@ -141,7 +150,7 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
   };
 
   const statusFor = (table: MockTable): Status => {
-    if (mode === 'booking') return (availabilityMap[table.id] as Status) || 'available';
+    if (mode === 'booking') return availabilityMap[table.id] ?? 'neutral';
     if (mode === 'manager') return availabilityMap[table.id] === 'occupied' ? 'occupied' : 'available';
     return table.isReservable ? 'available' : 'not_suitable';
   };
@@ -312,50 +321,55 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
     >
       <svg
         ref={svgRef}
-        viewBox="0 0 960 560"
+        viewBox={`0 0 ${canvasWidth} ${canvasHeight}`}
         className="block h-auto w-full select-none"
         style={{
           transform: `scale(${zoom}) translate(${pan.x}px, ${pan.y}px)`,
           transformOrigin: 'top left',
           transition: draggingTableId || draggingDecorId ? 'none' : 'transform 160ms ease-out',
+          touchAction: mode === 'constructor' ? 'none' : undefined,
           cursor: mode === 'constructor' && tool !== 'select' ? 'crosshair' : undefined,
         }}
         shapeRendering="geometricPrecision"
-        onMouseMove={handleMove}
-        onMouseUp={handleUp}
-        onMouseLeave={handleUp}
+        onPointerMove={handleMove}
+        onPointerUp={handleUp}
+        onPointerLeave={handleUp}
+        onPointerCancel={handleUp}
         onClick={(e) => {
           if (mode !== 'constructor' || tool === 'select' || !onPlace) return;
-          const rect = svgRef.current!.getBoundingClientRect();
-          const vb = svgRef.current!.viewBox.baseVal;
-          const x = vb.x + ((e.clientX - rect.left) / rect.width) * vb.width;
-          const y = vb.y + ((e.clientY - rect.top) / rect.height) * vb.height;
+          const { x, y } = toLocal(e);
           const snap = gridSnap > 0 ? gridSnap : 1;
           onPlace(Math.round(x / snap) * snap, Math.round(y / snap) * snap);
         }}
       >
         <defs>
-          <pattern id="plan-grid" width={gridSnap > 0 ? gridSnap * 2 : 20} height={gridSnap > 0 ? gridSnap * 2 : 20} patternUnits="userSpaceOnUse">
+          <pattern id={patternId + "-grid"} width={gridSnap > 0 ? gridSnap * 2 : 20} height={gridSnap > 0 ? gridSnap * 2 : 20} patternUnits="userSpaceOnUse">
             <path d={`M ${gridSnap > 0 ? gridSnap * 2 : 20} 0 L 0 0 0 ${gridSnap > 0 ? gridSnap * 2 : 20}`} fill="none" stroke="#F0EBDD" strokeWidth="0.7" />
           </pattern>
-          <pattern id="plan-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <pattern id={patternId + "-hatch"} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <line x1="0" y1="0" x2="0" y2="6" stroke="#8C3B35" strokeWidth="1" opacity="0.55" />
           </pattern>
         </defs>
 
-        <rect width="960" height="560" fill="#FFFDF8" />
-        {mode === 'constructor' && <rect width="960" height="560" fill="url(#plan-grid)" />}
+        <rect width={canvasWidth} height={canvasHeight} fill="#FFFDF8" />
+        {mode === 'constructor' && <rect width={canvasWidth} height={canvasHeight} fill={`url(#${patternId}-grid)`} />}
 
         {/* Заливка зон */}
         {floor.zones.map((zone) => (
           <polygon
             key={zone.id}
             points={zone.polygon.map((p) => `${p.x},${p.y}`).join(' ')}
-            fill={zone.isReservable ? '#FFFDF8' : '#F7F4EC'}
-            stroke="none"
+            fill={zone.color}
+            fillOpacity={zone.opacity ?? 1}
+            stroke="#d7ccbb"
+            strokeWidth={0.8}
           />
         ))}
 
+        {mode === 'constructor' && draftPolygon.length > 0 && <>
+          <polyline points={draftPolygon.map(point => point.x + ',' + point.y).join(' ')} fill="none" stroke="#214e3c" strokeWidth={2} strokeDasharray="5 3" />
+          {draftPolygon.map((point, index) => <circle key={index} cx={point.x} cy={point.y} r={4} fill="#214e3c" />)}
+        </>}
         {/* Мебель и оборудование */}
         {floor.zones.flatMap((z) => z.decors || []).map((decor) => {
           const isDragging = draggingDecorId === decor.id;
@@ -366,7 +380,7 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
               key={decor.id}
               transform={`translate(${x} ${y})`}
               className={mode === 'constructor' ? 'cursor-move' : 'pointer-events-none'}
-              onMouseDown={(e) => beginDecorDrag(e, decor)}
+              onPointerDown={(e) => beginDecorDrag(e, decor)}
               onClick={() => {
                 if (mode === 'constructor' && tool !== 'select') return;
                 onDecorClick && onDecorClick(decor);
@@ -467,19 +481,22 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
           const isDragging = draggingTableId === table.id && !isRotating;
           const x = isDragging && dragPos ? dragPos.x : table.x;
           const y = isDragging && dragPos ? dragPos.y : table.y;
-          const clickable = mode === 'constructor' || mode === 'manager' || (mode === 'booking' && (status === 'optimal' || status === 'available'));
+          const clickable = Boolean(onTableClick);
+          const fill = mode === 'booking'
+            ? ({ available: '#2a6149', optimal: '#2a6149', occupied: '#87413a', not_suitable: '#776b59', neutral: '#776b59', disabled: '#5d675f', blocked: '#5d675f' })[status]
+            : '#8C5A33';
 
           return (
             <g
               key={table.id}
               role={clickable ? 'button' : 'img'}
               tabIndex={clickable ? 0 : -1}
-              aria-label={`Стол ${table.number}, ${table.seats} мест, ${STATUS_TEXT[status] || 'свободен'}`}
+              aria-label={`Стол ${table.number}, ${seatCount(table.seats)}, ${STATUS_TEXT[status] || 'свободен'}`}
               {...(clickable ? { 'aria-pressed': isSelected } : {})}
               transform={`translate(${x} ${y}) rotate(${table.rotation}, ${table.w / 2}, ${table.h / 2})`}
               className={`group ${clickable ? 'cursor-pointer' : 'cursor-default'} outline-none`}
               opacity={tone.dim}
-              onMouseDown={(e) => beginTableDrag(e, table)}
+              onPointerDown={(e) => beginTableDrag(e, table)}
               onClick={() => {
                 if (mode === 'constructor' && tool !== 'select') return;
                 if (clickable) onTableClick && onTableClick(table);
@@ -498,7 +515,7 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
                   cx={table.w / 2}
                   cy={table.h / 2}
                   r={table.w / 2}
-                  fill="#8C5A33"
+                  fill={fill}
                   stroke={tone.stroke}
                   strokeWidth={tone.width}
                   strokeDasharray={tone.dashed ? '5 4' : undefined}
@@ -510,7 +527,7 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
                   cy={table.h / 2}
                   rx={table.w / 2}
                   ry={table.h / 2}
-                  fill="#8C5A33"
+                  fill={fill}
                   stroke={tone.stroke}
                   strokeWidth={tone.width}
                   strokeDasharray={tone.dashed ? '5 4' : undefined}
@@ -521,7 +538,7 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
                   width={table.w}
                   height={table.h}
                   rx={7}
-                  fill="#8C5A33"
+                  fill={fill}
                   stroke={tone.stroke}
                   strokeWidth={tone.width}
                   strokeDasharray={tone.dashed ? '5 4' : undefined}
@@ -541,7 +558,7 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
                   width={table.w}
                   height={table.h}
                   rx={table.shape === 'round' ? table.w / 2 : 7}
-                  fill={status === 'occupied' ? 'url(#plan-hatch)' : tone.overlay}
+                  fill={status === 'occupied' ? 'url(#' + patternId + '-hatch)' : tone.overlay}
                   opacity={tone.overlayOpacity}
                   className="pointer-events-none"
                 />
@@ -565,6 +582,7 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
                 <circle cx={table.w - 2} cy={2} r={5} fill="#2E5A45" stroke="#FFFDF8" strokeWidth={1.6} className="pointer-events-none" />
               )}
 
+              {(status === 'blocked' || status === 'disabled') && <path d={`M 4 ${table.h - 4} L ${table.w - 4} 4`} stroke="#fffaf0" strokeWidth={2} className="pointer-events-none" />}
               {isSelected && (
                 <rect x={-7} y={-7} width={table.w + 14} height={table.h + 14} rx={9} fill="none" stroke="#A37F45" strokeWidth={1.6} strokeDasharray="5 4" className="pointer-events-none" />
               )}
@@ -580,7 +598,7 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
                     stroke="#A37F45"
                     strokeWidth={1.4}
                     className="cursor-grab active:cursor-grabbing"
-                    onMouseDown={(e) => beginRotate(e, table)}
+                    onPointerDown={(e) => beginRotate(e, table)}
                   >
                     <title>Поворот стола</title>
                   </circle>

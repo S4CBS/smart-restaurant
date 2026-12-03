@@ -1,10 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { MockDecor, MockFloor, MockTable, INITIAL_FLOORS } from '../../mockData';
+import type { MockDecor, MockFloor, MockTable, MockZone } from '../../../../shared/floor-plan';
+import type { Draft } from './ConstructorShell';
+import { FloorSettings } from './FloorSettings';
+import { api } from '../../auth/api';
+import { Dialog } from '../../components/Dialog';
+import { errorMessage, visitDate } from '../../restaurant';
 import { FloorPlanSVG } from '../../components/FloorPlanSVG';
 import { Copy, Download, RotateCw, Trash2, Undo2, Redo2, Upload, ZoomIn, ZoomOut } from 'lucide-react';
 
 type Tool =
   | 'select'
+  | 'zone'
   | 'wall'
   | 'door'
   | 'window'
@@ -26,6 +32,7 @@ const GROUPS: { title: string; items: { key: Tool; label: string }[] }[] = [
   {
     title: 'Помещение',
     items: [
+      { key: 'zone', label: 'Зона' },
       { key: 'wall', label: 'Стена' },
       { key: 'door', label: 'Дверь' },
       { key: 'window', label: 'Окно' },
@@ -62,6 +69,7 @@ const GROUPS: { title: string; items: { key: Tool; label: string }[] }[] = [
 ];
 
 const HINTS: Partial<Record<Tool, string>> = {
+  zone: 'Укажите вершины зоны на схеме.',
   wall: 'Клик — начало стены, второй клик — конец. Esc — отменить.',
   door: 'Клик по схеме — поставить дверь.',
   window: 'Клик по стене — вставить окно.',
@@ -80,10 +88,29 @@ const HINTS: Partial<Record<Tool, string>> = {
   counter: 'Клик — поставить стойку.',
 };
 
-export const ConstructorView: React.FC = () => {
-  const [floors, setFloors] = useState<MockFloor[]>(INITIAL_FLOORS);
-  const [activeFloorId, setActiveFloorId] = useState('floor-1');
-  const [selectedTableId, setSelectedTableId] = useState<string | null>('t-1');
+interface Release { revision: number; createdAt: string; comment: string }
+
+export function Editor({ draft, onExit }: { draft: Draft; onExit: () => void }) {
+  const [version, setVersion] = useState(draft.version);
+  const [pending, setPending] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const [serverError, setServerError] = useState('');
+  const [releases, setReleases] = useState<Release[] | null>(null);
+  const [preview, setPreview] = useState(false);
+  const [withSettings, setWithSettings] = useState(false);
+  const [zoneId, setZoneId] = useState('');
+  const [points, setPoints] = useState<{ x: number; y: number }[]>([]);
+  useEffect(() => {
+    let current = true;
+    const renew = () => void api('/v1/layout/lock', { method: 'PUT' }).then(() => {
+      if (current) setLocked(false);
+    }).catch(cause => { if (current) { setLocked(true); setServerError(errorMessage(cause)); } });
+    const timer = window.setInterval(renew, 15_000);
+    return () => { current = false; window.clearInterval(timer); };
+  }, []);
+  const [floors, setFloors] = useState<MockFloor[]>(draft.floors);
+  const [activeFloorId, setActiveFloorId] = useState(draft.floors[0].id);
+  const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const [selectedDecorId, setSelectedDecorId] = useState<string | null>(null);
   const [selectedWall, setSelectedWall] = useState<number | null>(null);
   const [selectedLabelId, setSelectedLabelId] = useState<string | null>(null);
@@ -93,15 +120,16 @@ export const ConstructorView: React.FC = () => {
   const [zoom, setZoom] = useState(1);
   const [gridSnap, setGridSnap] = useState(10);
 
-  const [revision, setRevision] = useState(4);
-  const [publishComment, setPublishComment] = useState('Сезонное обновление рассадки основного зала');
+  const [revision, setRevision] = useState(draft.revision);
+  const [publishComment, setPublishComment] = useState('');
   const [isPublishOpen, setIsPublishOpen] = useState(false);
   const [alert, setAlert] = useState<string | null>(null);
 
-  const [history, setHistory] = useState<MockFloor[][]>([INITIAL_FLOORS]);
+  const [history, setHistory] = useState<MockFloor[][]>([draft.floors]);
   const [historyIndex, setHistoryIndex] = useState(0);
 
   const currentFloor = floors.find((f) => f.id === activeFloorId) || floors[0];
+  const activeZone = currentFloor.zones.find(zone => zone.id === zoneId) ?? currentFloor.zones[0];
   const selectedTable = currentFloor.zones.flatMap((z) => z.tables).find((t) => t.id === selectedTableId);
   const selectedDecor = currentFloor.zones.flatMap((z) => z.decors || []).find((d) => d.id === selectedDecorId);
   const selectedLabel = (currentFloor.labels || []).find((l) => l.id === selectedLabelId);
@@ -134,7 +162,38 @@ export const ConstructorView: React.FC = () => {
     }
   };
 
-  const patchFloor = (mapper: (floor: MockFloor) => MockFloor) => floors.map((fl) => (fl.id === activeFloorId ? mapper(fl) : fl));
+  const patchFloor = (mapper: (floor: MockFloor) => MockFloor) => floors.map((fl) => (fl.id === currentFloor.id ? mapper(fl) : fl));
+
+  function addFloor() {
+    const number = Math.max(0, ...floors.map(floor => floor.number)) + 1;
+    const id = crypto.randomUUID();
+    const zone: MockZone = { id: crypto.randomUUID(), floorId: id, name: 'Основной зал', type: 'main',
+      polygon: [{ x: 40, y: 40 }, { x: 920, y: 40 }, { x: 920, y: 520 }, { x: 40, y: 520 }],
+      color: '#f5eee1', isActive: true, isReservable: true, tables: [] };
+    pushState([...floors, { id, number, name: 'Этаж ' + number, zones: [zone] }]);
+    setActiveFloorId(id);
+    clearSelection();
+  }
+
+  function finishZone() {
+    if (points.length < 3) return;
+    const zone: MockZone = { id: crypto.randomUUID(), floorId: currentFloor.id, name: 'Новая зона', type: 'main',
+      polygon: points, color: '#e8ede2', isActive: true, isReservable: true, tables: [] };
+    pushState(patchFloor(floor => ({ ...floor, zones: [...floor.zones, zone] })));
+    setZoneId(zone.id);
+    setPoints([]);
+    setTool('select');
+    setWithSettings(true);
+  }
+
+  function reorder(step: number) {
+    const index = floors.findIndex(floor => floor.id === currentFloor.id);
+    const next = index + step;
+    if (next < 0 || next >= floors.length) return;
+    const ordered = [...floors];
+    [ordered[index], ordered[next]] = [ordered[next], ordered[index]];
+    pushState(ordered);
+  }
 
   const clearSelection = () => {
     setSelectedTableId(null);
@@ -179,8 +238,9 @@ export const ConstructorView: React.FC = () => {
   };
 
   const addTable = (shape: MockTable['shape'], x?: number, y?: number) => {
-    const zone = currentFloor.zones.find((z) => z.isReservable) || currentFloor.zones[0];
-    const id = `t-${Date.now()}`;
+    const zone = activeZone;
+    if (!zone) return;
+    const id = crypto.randomUUID();
     const count = floors.flatMap((fl) => fl.zones.flatMap((z) => z.tables)).length;
     const size = shape === 'rect' ? [120, 80] : shape === 'oval' ? [140, 85] : shape === 'round' ? [85, 85] : [70, 70];
     const seats = shape === 'oval' ? 8 : shape === 'rect' ? 6 : shape === 'round' ? 4 : 2;
@@ -244,6 +304,7 @@ export const ConstructorView: React.FC = () => {
   };
 
   const place = (x: number, y: number) => {
+    if (tool === 'zone') { setPoints(value => [...value, { x, y }]); return; }
     if (tool === 'wall') return addWall(x, y);
     if (tool === 'door') return addDecor('door', 'Дверь', 52, 52, x, y, 0);
     if (tool === 'window') return addWindow(x, y);
@@ -264,7 +325,7 @@ export const ConstructorView: React.FC = () => {
 
   const duplicateTable = () => {
     if (!selectedTable) return;
-    const id = `t-${Date.now()}`;
+    const id = crypto.randomUUID();
     const copy: MockTable = { ...selectedTable, id, number: `${selectedTable.number}А`, x: selectedTable.x + 30, y: selectedTable.y + 30 };
     pushState(
       patchFloor((fl) => ({
@@ -320,7 +381,7 @@ export const ConstructorView: React.FC = () => {
     reader.onload = (event) => {
       try {
         const parsed = JSON.parse(String(event.target?.result));
-        if (Array.isArray(parsed)) {
+        if (Array.isArray(parsed) && parsed.length && parsed.every(floor => typeof floor.id === 'string' && Array.isArray(floor.zones) && floor.zones.every((zone: MockZone) => Array.isArray(zone.tables) && Array.isArray(zone.polygon) && zone.polygon.length >= 3))) {
           pushState(parsed);
           notify('Схема импортирована из файла');
         }
@@ -331,11 +392,48 @@ export const ConstructorView: React.FC = () => {
     reader.readAsText(file, 'UTF-8');
   };
 
-  const publish = () => {
-    setRevision((r) => r + 1);
-    setIsPublishOpen(false);
-    notify(`Ревизия #${revision + 1} опубликована`);
-  };
+  async function save(kind: 'draft' | 'publish' | 'restore', target?: number) {
+    if (pending || locked) return;
+    setPending(true);
+    setServerError('');
+    try {
+      if (kind === 'draft') {
+        const data = await api<{ version: number }>('/v1/layout/draft', { method: 'PUT', body: { floors, version } });
+        setVersion(data.version);
+        notify('Черновик сохранён');
+      } else {
+        const data = kind === 'publish'
+          ? await api<Draft>('/v1/layout/publish', { method: 'POST', body: { floors, version, comment: publishComment } })
+          : await api<Draft>('/v1/layout/revisions/' + target + '/restore', { method: 'POST', body: { version } });
+        setVersion(data.version);
+        setRevision(data.revision);
+        setIsPublishOpen(false);
+        setReleases(null);
+        if (kind === 'restore') {
+          setFloors(data.floors);
+          setHistory([data.floors]);
+          setHistoryIndex(0);
+          clearSelection();
+        }
+        notify('Ревизия №' + data.revision + ' опубликована');
+      }
+    } catch (cause) { setServerError(errorMessage(cause)); } finally { setPending(false); }
+  }
+
+  async function openRevisions() {
+    setServerError('');
+    try { setReleases(await api<Release[]>('/v1/layout/revisions')); }
+    catch (cause) { setServerError(errorMessage(cause)); }
+  }
+
+  async function exit() {
+    if (pending) return;
+    setPending(true);
+    try {
+      await api('/v1/layout/lock', { method: 'DELETE' });
+      onExit();
+    } catch (cause) { setServerError(errorMessage(cause)); } finally { setPending(false); }
+  }
 
   const renameDecor = (label: string) => {
     if (!selectedDecor) return;
@@ -370,13 +468,15 @@ export const ConstructorView: React.FC = () => {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (locked || preview || isPublishOpen || releases || (e.target instanceof HTMLElement && e.target.matches('input, textarea, select, [contenteditable]'))) return;
       const mod = e.ctrlKey || e.metaKey;
       if (e.key === 'Escape') {
         setTool('select');
         setWallStart(null);
+        setPoints([]);
         return;
       }
-      if (mod && e.key.toLowerCase() === 'z') {
+      if (mod && !e.shiftKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         undo();
       } else if (mod && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) {
@@ -420,21 +520,39 @@ export const ConstructorView: React.FC = () => {
             Стройте зал как в конструкторе: стены, двери, окна, столы, мебель и подписи. Перетаскивайте объекты, меняйте параметры справа.
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="action-group">
+          <button type="button" className="button button-outline" onClick={() => void exit()} disabled={pending}>Выйти из редактора</button>
+          <button type="button" className="button button-outline" onClick={() => void save('draft')} disabled={pending || locked}>Сохранить черновик</button>
           <span className="hidden items-center gap-1.5 text-[12px] text-stone-500 sm:flex">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
-            редактируете только вы
+            {locked ? 'Только чтение' : 'Редактируете вы'}
           </span>
           <button
             type="button"
-            onClick={() => setIsPublishOpen(true)}
-            className="rounded-[2px] bg-stone-900 px-4 py-2.5 text-[13px] font-medium text-stone-50 transition-colors hover:bg-black"
+            disabled={pending || locked}
+            onClick={() => { setServerError(''); setIsPublishOpen(true); }}
+            className="button button-primary"
           >
             Опубликовать схему
           </button>
         </div>
       </header>
 
+      {serverError && !isPublishOpen && !releases && <p className="error-box" role="alert">{serverError}</p>}
+      <div className="action-group">
+        <button type="button" className="button button-outline" onClick={() => setPreview(value => !value)}>{preview ? 'В редактор' : 'Глазами гостя'}</button>
+        <button type="button" className="button button-outline" onClick={() => void openRevisions()}>История ревизий</button>
+        {!preview && <button type="button" className="button button-outline" onClick={() => setWithSettings(value => !value)} aria-expanded={withSettings}>Этажи и зоны</button>}
+      </div>
+      {!preview && withSettings && !locked && <FloorSettings floor={preview ? { ...currentFloor, zones: currentFloor.zones.filter(zone => zone.type !== 'service') } : currentFloor} update={patch => pushState(patchFloor(floor => ({ ...floor, ...patch })))} addFloor={addFloor} reorder={reorder} zone={activeZone} selectZone={setZoneId} />}
+      {tool === 'zone' && !preview && !locked && <button type="button" className="button button-primary" disabled={points.length < 3} onClick={finishZone}>Замкнуть зону · {points.length}</button>}
+      {releases && <Dialog title="История ревизий" onClose={() => { if (!pending) setReleases(null); }}>
+        {serverError && <p className="error-box" role="alert">{serverError}</p>}
+        {releases.map(release => <div className="reservation-row" key={release.revision}>
+          <div><strong>Ревизия №{release.revision}</strong><p>{visitDate(release.createdAt)} · {release.comment}</p></div>
+          <button type="button" className="button button-outline" disabled={pending || locked || revision === release.revision} onClick={() => void save('restore', release.revision)}>Восстановить</button>
+        </div>)}
+      </Dialog>}
       {alert && (
         <div role="status" className="border-l-2 border-emerald-700 bg-emerald-50 px-4 py-2.5 text-[12.5px] text-emerald-900">
           {alert}
@@ -452,9 +570,9 @@ export const ConstructorView: React.FC = () => {
                 clearSelection();
                 setTool('select');
               }}
-              aria-pressed={activeFloorId === fl.id}
+              aria-pressed={currentFloor.id === fl.id}
               className={`px-3 py-1.5 text-[12.5px] transition-colors ${
-                activeFloorId === fl.id ? 'bg-stone-900 text-stone-50' : 'bg-stone-50 text-stone-600 hover:bg-stone-100'
+                currentFloor.id === fl.id ? 'bg-stone-900 text-stone-50' : 'bg-stone-50 text-stone-600 hover:bg-stone-100'
               }`}
             >
               {fl.name.split('—')[0].trim()}
@@ -550,16 +668,17 @@ export const ConstructorView: React.FC = () => {
         {tool !== 'select' && <p className="text-[12px] text-stone-500">{HINTS[tool] || ''}</p>}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className={preview || locked ? 'constructor-readonly' : 'grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]'}>
         <div>
           <div className="mb-2 flex items-baseline justify-between gap-4">
             <h2 className="text-[15px] text-ink">{currentFloor.name}</h2>
-            <span className="text-[12px] text-stone-500">960 × 560 px · шаг {gridSnap || 1} px</span>
+            <span className="text-[12px] text-stone-500">{currentFloor.width ?? 960} × {currentFloor.height ?? 560} px · шаг {gridSnap || 1} px</span>
           </div>
           <FloorPlanSVG
             floor={currentFloor}
             selectedTableId={selectedTableId}
-            mode="constructor"
+            mode={preview || locked ? 'booking' : 'constructor'}
+            draftPolygon={points}
             zoom={zoom}
             gridSnap={gridSnap}
             tool={tool}
@@ -772,7 +891,7 @@ export const ConstructorView: React.FC = () => {
             )}
 
             <div className="mt-5 flex items-center justify-between border-t border-stone-200 pt-3 text-[12px] text-stone-500">
-              <span>холст 960 × 560</span>
+              <span>холст {currentFloor.width ?? 960} × {currentFloor.height ?? 560}</span>
               <span>снимок JSON</span>
             </div>
           </div>
@@ -786,6 +905,7 @@ export const ConstructorView: React.FC = () => {
               <h2 id="publish-title" className="text-[22px] text-ink">
                 Публикация ревизии #{revision + 1}
               </h2>
+              {serverError && <p className="error-box" role="alert">{serverError}</p>}
               <p className="mt-1 text-[12px] text-stone-500">Схема станет активной для гостей в бронировании.</p>
             </div>
 
@@ -811,7 +931,7 @@ export const ConstructorView: React.FC = () => {
               <button type="button" onClick={() => setIsPublishOpen(false)} className="flex-1 rounded-[2px] border border-stone-300 px-4 py-2.5 text-[13px] text-stone-700 transition-colors hover:bg-stone-100">
                 Отмена
               </button>
-              <button type="button" onClick={publish} className="flex-1 rounded-[2px] bg-stone-900 px-4 py-2.5 text-[13px] font-medium text-stone-50 transition-colors hover:bg-black">
+              <button type="button" disabled={pending || locked} onClick={() => void save('publish')} className="flex-1 rounded-[2px] bg-stone-900 px-4 py-2.5 text-[13px] font-medium text-stone-50 transition-colors hover:bg-black">
                 Опубликовать
               </button>
             </div>

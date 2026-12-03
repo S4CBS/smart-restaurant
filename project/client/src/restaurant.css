@@ -1,0 +1,161 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Lora:wght@400;500;600&display=swap');
+
+:root {
+  --paper: #f5f2eb;
+  --surface: #fffcf6;
+  --line: #ded8cb;
+  --ink: #202a23;
+  --muted: #565e54;
+  --green: #214e3c;
+  --green-detail: #deebe2;
+  --danger: #8d3935;
+  --radius: 16px;
+  --shadow: 0 12px 32px rgb(50 41 22 / 5%);
+}
+
+body { background: var(--paper); color: var(--ink); font-family: 'DM Sans', system-ui, sans-serif; }
+.restaurant-shell { min-height: 100vh; display: flex; flex-direction: column; }
+.restaurant-shell[hidden] { display: none; }
+.shell-wrap { width: min(100% - 64px, 1312px); margin-inline: auto; }
+.shell-main { flex: 1; padding-block: 34px 56px; }
+.site-header { border-bottom: 1px solid var(--line); background: var(--surface); }
+.header-content { display: flex; align-items: center; gap: 30px; min-height: 78px; }
+.brand-button { text-align: left; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark,.icon-tile { flex: none; display: grid; place-items: center; border-radius: 12px; }
+.brand-mark { width: 43px; height: 43px; background: var(--green); color: #fffaf0; }
+.brand strong { display: block; font: 500 21px/1.1 Lora, Georgia, serif; }
+.brand small { color: var(--muted); font-size: 11px; }
+.site-nav { display: flex; flex-wrap: wrap; gap: 4px; }
+.site-nav button { border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 600; }
+.site-nav button:hover,.site-nav button[aria-current] { background: var(--green-detail); color: var(--green); }
+.account-actions { margin-inline-start: auto; display: flex; gap: 8px; align-items: center; }
+.account-name { font-size: 13px; margin-inline-end: 4px; }
+.site-footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.site-footer > div { display: flex; justify-content: space-between; gap: 12px; padding-block: 20px; }
+.skip-link { position: absolute; transform: translateY(-200%); z-index: 100; background: #fff; padding: 8px; }
+.skip-link:focus { transform: none; }
+.auth-back { position: fixed; top: 14px; right: 16px; z-index: 10; background: var(--surface); }
+
+.booking-hero { position: relative; overflow: hidden; min-height: 225px; padding: 38px 38px 48px; display: flex; align-items: end; justify-content: space-between; gap: 24px; border-radius: 22px; background: #213e32; color: #fffaf0; }
+.booking-hero::before { content: ''; position: absolute; inset: 0 0 0 53%; pointer-events: none; background: repeating-radial-gradient(ellipse at 88% 110%, transparent 0 22px, rgb(221 213 172 / 13%) 23px 24px, transparent 25px 34px); mask-image: linear-gradient(90deg, transparent, black 44%); }
+.booking-hero > * { position: relative; }
+.hero-location { display: flex; align-items: center; gap: 8px; color: #efdfb6; font-size: 13px; margin-block-end: 12px; }
+.booking-hero h1,.staff-heading h1 { font-size: clamp(32px, 5vw, 56px); line-height: 1.06; }
+.booking-hero p { margin-block-start: 10px; font-size: 15px; color: #e2e8de; }
+.booking-hero .button { border-color: #9cad9d; color: #fffaf0; background: rgb(255 255 255 / 5%); }
+.booking-hero .button:hover { background: rgb(255 255 255 / 15%); }
+.surface { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.visit-controls { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; padding: 18px; }
+.booking-hero + .visit-controls { margin: -20px 20px 24px; }
+.visit-controls label,.stack-form label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); font-weight: 600; min-width: 0; }
+.visit-controls label > span { display: flex; gap: 6px; align-items: center; }
+.visit-controls input,.visit-controls select,.stack-form input,.stack-form select,.stack-form textarea,.staff-card input,.staff-card select { min-width: 0; width: 100%; padding: 8px 10px; min-height: 42px; border: 1px solid var(--line); border-radius: 8px; background: #fffdfa; color: var(--ink); }
+.booking-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(254px, 300px); gap: 18px; align-items: start; }
+.plan-card,.selection-card,.personal-bookings,.staff-card { padding: 20px; }
+.section-heading,.plan-toolbar,.staff-heading,.dialog-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.section-heading h2,.selection-card h2,.dialog-heading h2 { font-size: 24px; line-height: 1.13; }
+.section-heading p { margin-block-start: 4px; }
+.muted { color: var(--muted); font-size: 14px; }
+.plan-toolbar { margin-block: 14px 10px; }
+.segmented,.zoom-group,.action-group { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.segmented { background: #efebe1; border-radius: 10px; padding: 4px; }
+.segmented button { display: inline-flex; gap: 6px; align-items: center; justify-content: center; min-height: 36px; border-radius: 8px; padding: 5px 10px; font-weight: 600; font-size: 13px; color: var(--muted); }
+.segmented button:hover { color: var(--green); }
+.segmented button[aria-pressed='true'] { background: #fffdfa; color: var(--green); box-shadow: 0 1px 3px #ded8cb; }
+.plan-viewport { background: #faf6ed; border: 1px solid var(--line); border-radius: 12px; overflow: auto; }
+.plan-viewport > div { min-width: min(550px, 200%); }
+.plan-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 15px; margin-top: 12px; color: var(--muted); font-size: 12px; }
+.plan-legend li { display: flex; gap: 6px; align-items: center; }
+.legend-dot { border-radius: 5px; width: 12px; height: 12px; border: 1px solid currentColor; background: currentColor; }
+.state-available { color: #245c46; }
+.state-occupied { color: #943d36; }
+.state-not_suitable { color: #786b58; }
+.state-disabled { color: #5d675f; }
+.legend-dot.state-disabled { background: linear-gradient(140deg, #f8f6f0 45%, currentColor 46% 55%, #f8f6f0 56%); }
+.selection-card { display: grid; gap: 13px; }
+.icon-tile { width: 44px; height: 44px; background: var(--green-detail); color: var(--green); }
+.selection-card dl,.detail-list { display: grid; gap: 8px; border-block: 1px solid var(--line); padding-block: 12px; }
+.selection-card dl > div,.detail-list > div { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.selection-card dt,.detail-list dt { color: var(--muted); }
+.selection-card dd,.detail-list dd { text-align: right; overflow-wrap: anywhere; }
+.zone-image { width: 100%; border-radius: 10px; aspect-ratio: 16/9; object-fit: cover; }
+.button,.icon-button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; min-height: 42px; border: 1px solid transparent; border-radius: 9px; }
+.button { padding: 8px 14px; }
+.icon-button { width: 42px; flex: none; color: var(--green); background: var(--surface); border-color: var(--line); }
+.button-primary { color: #fff; background: var(--green); }
+.button-primary:hover { background: #173c2d; }
+.button-outline { border-color: var(--line); color: var(--green); }
+.button-outline:hover,.icon-button:hover { background: var(--green-detail); }
+.button-danger { color: white; background: var(--danger); }
+button:disabled { opacity: .53; cursor: not-allowed; }
+.text-button { text-decoration: underline; font-weight: 700; }
+.table-list { display: grid; gap: 4px; }
+.table-row,.reservation-row { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 12px; text-align: left; padding: 12px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.table-row[aria-pressed='true'],.table-row:hover,.manager-row:hover { background: var(--green-detail); }
+.personal-bookings { margin-block-start: 20px; }
+.reservation-row p { font-size: 13px; color: var(--muted); margin-block-start: 4px; overflow-wrap: anywhere; }
+.status-pill { border-radius: 16px; padding: 4px 8px; background: var(--green-detail); color: var(--green); font-size: 12px; }
+.restaurant-dialog { width: min(100% - 30px, 500px); max-height: calc(100dvh - 40px); overflow: auto; margin: auto; border: 1px solid var(--line); border-radius: 18px; padding: 22px; background: var(--surface); color: var(--ink); }
+.restaurant-dialog::backdrop { background: rgb(20 30 25 / 62%); }
+.dialog-heading { flex-wrap: nowrap; margin-bottom: 12px; }
+.stack-form { display: grid; gap: 12px; margin-block-start: 14px; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.reservation-summary,.error-box { border-radius: 9px; padding: 9px 12px; font-size: 14px; }
+.reservation-summary { background: var(--green-detail); }
+.error-box { color: #762f2a; background: #fbebe5; margin-block: 8px; }
+.staff-heading { margin-block-end: 26px; }
+.staff-heading h1 { font-size: clamp(32px, 4vw, 48px); margin-bottom: 8px; }
+.staff-filters { padding: 0 0 14px; }
+.staff-view-bar { margin-bottom: 14px; }
+.staff-view-bar input { max-width: 260px; }
+.timeline-scroll { overflow: auto; border-radius: 10px; border: 1px solid var(--line); }
+.timeline { width: 1860px; }
+.timeline-line { display: grid; grid-template-columns: 102px 1fr; min-height: 42px; border-bottom: 1px solid var(--line); }
+.timeline-line:last-child { border-bottom: 0; }
+.timeline-line > strong { position: sticky; left: 0; z-index: 2; background: var(--surface); padding: 8px; border-right: 1px solid var(--line); }
+.timeline-line small { color: var(--muted); font-weight: 400; }
+.timeline-hours { display: grid; grid-template-columns: repeat(24, 1fr); align-items: center; font-size: 12px; color: var(--muted); }
+.timeline-hours span { padding-left: 5px; }
+.timeline-track { position: relative; background: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px calc(100% / 24)); }
+.timeline-reservation { position: absolute; top: 4px; height: 32px; border-radius: 5px; padding-left: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; font-size: 12px; background: var(--green-detail); color: var(--green); }
+.timeline-reservation:hover,.timeline-reservation:focus-visible { z-index: 1; box-shadow: 0 0 0 2px var(--green) inset; }
+.status-seated { background: #dce8f1; color: #214258; }
+.status-completed,.status-cancelled { background: #eeebe3; color: #565247; }
+.status-no_show,.is-late { background: #f5dfd8; color: var(--danger); }
+.map-time { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; margin-bottom: 12px; font-size: 13px; }
+.detail-list { margin-bottom: 12px; }
+
+@media (max-width: 960px) {
+  .shell-wrap { width: calc(100% - 38px); }
+  .header-content { flex-wrap: wrap; gap: 8px; padding-block: 10px; }
+  .site-nav { order: 2; width: 100%; }
+  .booking-workspace { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 580px) {
+  .shell-wrap { width: calc(100% - 24px); }
+  .shell-main { padding-top: 16px; }
+  .booking-hero { padding: 24px 18px 34px; min-height: unset; flex-direction: column; align-items: start; gap: 14px; }
+  .booking-hero + .visit-controls { margin: -16px 8px 14px; }
+  .visit-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; gap: 10px; }
+  .staff-filters { padding: 0 0 14px; }
+  .plan-card,.selection-card,.personal-bookings,.staff-card { padding: 12px; }
+  .section-heading h2,.selection-card h2 { font-size: 21px; }
+  .account-name { display: none; }
+  .brand { gap: 7px; }
+  .brand strong { font-size: 18px; }
+  .brand small { font-size: 10px; }
+  .brand-mark { width: 35px; height: 35px; }
+  .reservation-row { flex-wrap: wrap; }
+  .staff-view-bar input { max-width: none; }
+  .auth-back { position: static; margin: 10px 12px 0; }
+}
+
+.constructor-readonly > :not(:first-child) { display: none; }
+.timeline-reservation.status-confirmed,.timeline-reservation.status-seated { z-index: 1; }
+.timeline-reservation:hover,.timeline-reservation:focus-visible { z-index: 2; }
+.timeline-line > strong { z-index: 3; }
+.auth-side { position: relative; background: #213e32; color: #fffaf0; overflow: hidden; }
+.auth-side::after { content: ''; position: absolute; inset: 30% 0 0; pointer-events: none; background: repeating-radial-gradient(ellipse at 42% 100%, transparent 0 24px, rgb(221 213 172 / 13%) 25px 26px, transparent 27px 38px); }
+.auth-side p,.auth-side .text-stone-500 { color: #e2e8de; }
+.auth-side h1 { color: #fffaf0; }

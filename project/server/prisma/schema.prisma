@@ -26,10 +26,12 @@ enum TableShape {
   round
   square
   rect
+  oval
 }
 
 enum ReservationStatus {
   confirmed
+  seated
   completed
   cancelled
   no_show
@@ -135,6 +137,9 @@ model Table {
 
   zone         Zone          @relation(fields: [zoneId], references: [id], onDelete: Cascade)
   reservations Reservation[]
+  holds BookingHold[]
+  archived Boolean @default(false)
+  minSeats Int? @map("min_seats")
 
   @@index([zoneId])
   @@map("tables")
@@ -162,6 +167,9 @@ model Reservation {
   userId      String            @map("user_id") @db.Uuid
   startTime   DateTime          @map("start_time")
   endTime     DateTime          @map("end_time")
+  guestName String @default("")
+  guestPhone String @default("")
+  cancellationReason String? @map("cancellation_reason")
   guestsCount Int               @default(2) @map("guests_count")
   status      ReservationStatus @default(confirmed)
   comment     String?           @db.Text
@@ -189,4 +197,35 @@ model AuditLog {
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@map("audit_logs")
+}
+
+model BookingHold {
+  id        String @id @default(uuid()) @db.Uuid
+  tableId   String @db.Uuid
+  sessionId String @db.Uuid
+  startTime DateTime
+  endTime   DateTime
+  guests    Int
+  expiresAt DateTime
+  table     Table @relation(fields: [tableId], references: [id], onDelete: Cascade)
+
+  @@index([tableId, expiresAt])
+}
+
+model LayoutWorkspace {
+  id        Int @id
+  published Json
+  draft     Json?
+  revision  Int @default(1)
+  version   Int @default(1)
+  editorId  String? @db.Uuid
+  editUntil DateTime?
+}
+
+model LayoutRelease {
+  revision  Int @id
+  snapshot  Json
+  authorId  String? @db.Uuid
+  comment   String
+  createdAt DateTime @default(now())
 }

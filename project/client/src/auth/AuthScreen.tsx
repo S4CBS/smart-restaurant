@@ -54,7 +54,7 @@ export const AuthScreen: React.FC = () => {
       await task();
     } catch (err) {
       if (err instanceof ApiError) setError(err.message);
-      else if (err instanceof TypeError) setError('Сервер недоступен. Запустите API: cd project/server && npm run dev');
+      else if (err instanceof TypeError) setError('Не удаётся связаться с сервером. Попробуйте ещё раз.');
       else setError('Что-то пошло не так. Попробуйте ещё раз.');
     } finally {
       setBusy(false);
@@ -118,7 +118,7 @@ export const AuthScreen: React.FC = () => {
     <div className="min-h-screen bg-paper text-ink">
       <div className="mx-auto grid min-h-screen max-w-wrap grid-cols-1 lg:grid-cols-[1.05fr_0.95fr]">
         {/* Левая колонка */}
-        <aside className="hidden flex-col justify-between border-r border-stone-200 bg-stone-50 px-12 py-10 lg:flex">
+        <aside className="auth-side hidden flex-col justify-between px-12 py-10 lg:flex">
           <div>
             <div className="flex items-center gap-3">
               <Mark />
@@ -129,22 +129,13 @@ export const AuthScreen: React.FC = () => {
             </div>
 
             <h1 className="mt-16 max-w-[15ch] font-serif text-[40px] leading-[1.12] text-ink">
-              Бронь, журнал зала и схема — в одном месте
+              Ваш стол в Maison Lumière
             </h1>
-            <p className="mt-5 max-w-[38ch] text-[13.5px] leading-relaxed text-stone-600">
-              Гостям — интерактивная схема и бронирование. Менеджеру — шахматка смены. Конструктору — планировка
-              зала с ревизиями.
-            </p>
-
-            <ul className="mt-10 space-y-3 text-[12.5px] text-stone-600">
-              <li>· вход по коду с почты, без лишних паролей при регистрации</li>
-              <li>· отдельные сессии для каждого устройства</li>
-              <li>· доступ по ролям: гость, менеджер, конструктор</li>
-            </ul>
+            <p className="mt-5 max-w-[38ch] text-[15px] leading-relaxed">Войдите, чтобы забронировать стол или посмотреть свои визиты.</p>
           </div>
 
           <p className="text-[11.5px] text-stone-500">
-            © 2026 Maison Lumière · управление залом и бронированием
+            Малая Бронная, 4 · Москва
           </p>
         </aside>
 

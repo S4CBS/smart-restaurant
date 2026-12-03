@@ -7,7 +7,7 @@ export const refreshCookieOptions = {
   httpOnly: true,
   sameSite: 'lax' as const,
   secure: process.env.NODE_ENV === 'production',
-  path: '/api/auth',
+  path: '/api',
   maxAge: config.refreshTtlDays * 24 * 60 * 60 * 1000,
 };
 
@@ -37,10 +37,10 @@ export async function findActiveSession(refreshToken: string) {
   return session;
 }
 
-export async function rotateSession(sessionId: string, req: Request) {
+export async function rotateSession(sessionId: string, currentToken: string, req: Request) {
   const token = createRefreshToken();
-  const session = await prisma.session.update({
-    where: { id: sessionId },
+  const result = await prisma.session.updateMany({
+    where: { id: sessionId, refreshTokenHash: hashRefreshToken(currentToken), revokedAt: null, expiresAt: { gt: new Date() } },
     data: {
       refreshTokenHash: hashRefreshToken(token),
       lastUsedAt: new Date(),
@@ -48,7 +48,7 @@ export async function rotateSession(sessionId: string, req: Request) {
       ...clientMeta(req),
     },
   });
-  return { session, refreshToken: token };
+  return result.count ? token : null;
 }
 
 export async function touchSession(sessionId: string) {
