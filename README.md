@@ -18,7 +18,7 @@
 
 ## 🚀 Быстрый старт
 
-[Запуск frontend и backend, миграции и автотесты](project/README.md) · [Снимки интерфейса](project/client/README.md) · [Карта изменений](memory.md)
+[Запуск frontend и backend, миграции и автотесты](project/README.md) · [Итоговый дизайн в Figma](https://www.figma.com/design/Kt17LNRVi8elqWo0x8lAQj/Untitled?node-id=139-185) · [Снимки интерфейса](project/client/README.md) · [Карта изменений](memory.md)
 
 ## 📡 Ключевые модули и API
 
