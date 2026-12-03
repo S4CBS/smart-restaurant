@@ -126,7 +126,12 @@ export async function publish(tx: Prisma.TransactionClient, floors: Geometry, au
   if (conflicts.length) throw new HttpError(409, 'LAYOUT_HAS_BOOKINGS',
     'Перенесите брони перед публикацией: ' + conflicts.map(r => r.id.slice(0, 8)).join(', '), conflicts.map(r => r.id));
   const pending = await tx.bookingHold.findMany({ where: { expiresAt: { gt: new Date() } } });
-  if (pending.some(hold => (seats.get(hold.tableId)?.seats ?? 0) < hold.guests)) {
+  const guestZones = new Set(floors.flatMap(floor => floor.zones.filter(zone =>
+    zone.isActive && zone.isReservable && !['entry', 'service', 'banquet'].includes(zone.type)).map(zone => zone.id)));
+  if (pending.some(hold => {
+    const table = seats.get(hold.tableId);
+    return !table?.isReservable || !guestZones.has(table.zoneId) || table.seats < hold.guests || (table.minSeats ?? 1) > hold.guests;
+  })) {
     throw new HttpError(409, 'LAYOUT_HAS_HOLDS', 'Дождитесь окончания активного оформления броней.');
   }
 

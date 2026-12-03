@@ -126,6 +126,15 @@ test('guest reservations, concurrent holds, live updates, role isolation and pub
     expectStatus(await request(bookingPath, 'POST', { holdId: hold, guestPhone: '+79991234567' }, other), 409);
     assert.equal((await available(interval)).data[table.id], 'occupied');
     assert.deepEqual((await occupancy(start, manager)).data[table.id], { state: 'held' });
+    expectStatus(await request('/v1/layout/lock', 'PUT', undefined, constructor), 200);
+    try {
+      const { data: draft } = await request('/v1/layout/draft', 'GET', undefined, constructor);
+      const areas = (draft.floors as MockFloor[]).flatMap(floor => floor.zones);
+      areas.find(zone => zone.id === table.zoneId)!.isReservable = false;
+      const publish = await request('/v1/layout/publish', 'POST', { floors: draft.floors, version: draft.version }, constructor);
+      expectStatus(publish, 409);
+      assert.equal(publish.data.error, 'LAYOUT_HAS_HOLDS');
+    } finally { expectStatus(await request('/v1/layout/lock', 'DELETE', undefined, constructor), 204); }
   } finally { socket.disconnect(); }
 
   const created = await request(bookingPath, 'POST', { holdId: hold, guestPhone: '+79991234567', comment: 'У окна' }, owner);

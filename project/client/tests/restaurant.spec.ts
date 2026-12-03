@@ -102,12 +102,21 @@ test('manager can create a booking, inspect it and cancel it with a reason', asy
   await expect(active).toHaveCount(0);
 });
 
-test('constructor can load, save and publish the draft and see its revision history', async ({ page }) => {
+test('constructor can load, save and publish while another employee browses in read-only mode', async ({ page, browser }) => {
   await page.goto('/');
   await login(page, 'constructor');
   await page.getByRole('button', { name: 'Конструктор', exact: true }).click();
   await page.getByRole('button', { name: 'Редактировать схему' }).click();
   await expect(page.getByRole('button', { name: 'Сохранить черновик' })).toBeVisible();
+  const second = await browser.newContext({ baseURL: process.env.TEST_URL ?? 'http://127.0.0.1:4180' });
+  const viewer = await second.newPage();
+  await viewer.goto('/');
+  await login(viewer, 'admin');
+  await viewer.getByRole('button', { name: 'Конструктор', exact: true }).click();
+  const editButton = viewer.getByRole('button', { name: 'Редактировать схему' });
+  await expect(editButton).toBeDisabled();
+  await viewer.getByRole('button', { name: /^2 этаж/ }).click();
+  await expect(viewer.getByRole('button', { name: /^2 этаж/ })).toHaveAttribute('aria-pressed', 'true');
   await capture(page, 'constructor');
   await page.getByRole('button', { name: 'Сохранить черновик' }).click();
   await expect(page.getByRole('status')).toContainText('Черновик сохранён');
@@ -119,6 +128,8 @@ test('constructor can load, save and publish the draft and see its revision hist
   await page.getByRole('button', { name: 'Закрыть' }).click();
   await page.getByRole('button', { name: 'Выйти из редактора' }).click();
   await expect(page.getByRole('button', { name: 'Редактировать схему' })).toBeVisible();
+  await expect(editButton).toBeEnabled();
+  await second.close();
 });
 
 test('ending the current session returns to the public booking view and clears private input', async ({ page }) => {

@@ -13,6 +13,8 @@ export function ConstructorView() {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [floorId, setFloorId] = useState('');
+  const [reload, setReload] = useState(0);
   useEffect(() => {
     if (editing) return;
     let current = true;
@@ -20,7 +22,13 @@ export function ConstructorView() {
       if (current) { setDraft(value); setError(''); }
     }).catch(cause => { if (current) setError(errorMessage(cause)); });
     return () => { current = false; };
-  }, [layout, editing]);
+  }, [layout, editing, reload]);
+
+  useEffect(() => {
+    if (editing || !draft?.locked) return;
+    const timer = window.setInterval(() => setReload(value => value + 1), 15_000);
+    return () => window.clearInterval(timer);
+  }, [editing, draft?.locked]);
 
   async function begin() {
     setBusy(true);
@@ -33,12 +41,19 @@ export function ConstructorView() {
   }
 
   if (editing && draft) return <Editor draft={draft} onExit={() => setEditing(false)} />;
+  const floor = draft?.floors.find(item => item.id === floorId) ?? draft?.floors[0];
   return <section className="staff-page">
     <header className="staff-heading">
       <div><h1>Конструктор зала</h1><p className="muted">{draft?.locked ? 'Другой сотрудник редактирует схему.' : 'Схема, этажи и ревизии планировки.'}</p></div>
-      <button className="button button-primary" disabled={busy} onClick={() => void begin()}>Редактировать схему</button>
+      <button className="button button-primary" disabled={busy || draft?.locked} onClick={() => void begin()}>Редактировать схему</button>
     </header>
-    {error && <p className="error-box" role="alert">{error}</p>}
-    {draft && <div className="surface plan-card"><FloorPlanSVG floor={draft.floors[0]} mode="booking" /></div>}
+    {error && <p className="error-box" role="alert">{error} <button className="text-button" onClick={() => setReload(value => value + 1)}>Повторить</button></p>}
+    {draft && floor && <div className="surface plan-card">
+      <div className="section-heading"><h2>Просмотр схемы</h2>
+        <div className="segmented" aria-label="Этаж для просмотра">{draft.floors.map(item =>
+          <button key={item.id} aria-pressed={floor.id === item.id} onClick={() => setFloorId(item.id)}>{item.name}</button>)}</div>
+      </div>
+      <div className="plan-viewport"><FloorPlanSVG floor={floor} mode="preview" /></div>
+    </div>}
   </section>;
 }

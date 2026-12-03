@@ -5,7 +5,7 @@ import { seatCount, type Availability } from '../restaurant';
 interface FloorPlanSVGProps {
   floor: MockFloor;
   selectedTableId?: string | null;
-  mode: 'constructor' | 'booking' | 'manager';
+  mode: 'constructor' | 'booking' | 'manager' | 'preview';
   availabilityMap?: Record<string, Availability | 'optimal'>;
   draftPolygon?: { x: number; y: number }[];
   zoom?: number;
@@ -165,7 +165,7 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
   };
 
   const statusFor = (table: MockTable): Status => {
-    if (mode !== 'constructor') return availabilityMap[table.id] ?? 'neutral';
+    if (mode === 'booking' || mode === 'manager') return availabilityMap[table.id] ?? 'neutral';
     return table.isReservable ? 'available' : 'not_suitable';
   };
 
