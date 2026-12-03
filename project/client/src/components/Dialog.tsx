@@ -5,8 +5,12 @@ export function Dialog({ title, children, onClose }: { title: string; children: 
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
+    const opener = document.activeElement;
     dialog?.showModal();
-    return () => { dialog?.close(); };
+    return () => {
+      dialog?.close();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    };
   }, []);
   return (
     <dialog ref={ref} className="restaurant-dialog" onCancel={event => { event.preventDefault(); onClose(); }} aria-label={title}>

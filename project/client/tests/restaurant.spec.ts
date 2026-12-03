@@ -45,6 +45,29 @@ test('guest books from the map, sees the reservation after reload and cancels it
   await expect(page.getByRole('article').filter({ hasText: 'Стол 1 · 2 чел.' }).first()).toContainText('Отменена');
 });
 
+test('guest returns from an expired countdown and can select the same table again', async ({ page }) => {
+  await page.goto('/');
+  await login(page, 'guest');
+  await page.getByLabel('Дата', { exact: true }).fill(dateAfter(8));
+  await page.getByRole('button', { name: /^Стол 1, .*свободен/ }).click();
+  await page.clock.install();
+  const reserve = page.getByRole('button', { name: 'Забронировать', exact: true });
+  await reserve.click();
+  const dialog = page.getByRole('dialog', { name: 'Бронирование · стол 1' });
+  await expect(dialog.getByText(/Стол удерживается ещё/)).toBeVisible();
+  await page.clock.fastForward('05:01');
+  await expect(dialog.getByText('Время удержания истекло.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Вернуться к выбору стола' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(reserve).toBeEnabled();
+  await page.clock.setSystemTime(new Date());
+  await reserve.click();
+  await expect(dialog.getByText(/Стол удерживается ещё/)).toBeVisible();
+  await dialog.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(reserve).toBeEnabled();
+});
+
 test('manager can create a booking, inspect it and cancel it with a reason', async ({ page }) => {
   await page.goto('/');
   await login(page, 'manager');
@@ -59,7 +82,17 @@ test('manager can create a booking, inspect it and cancel it with a reason', asy
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('button', { name: new RegExp(guestName + ', стол') })).toHaveCount(1);
   await capture(page, 'manager');
+  await page.getByLabel('Поиск по броням').fill('Отсутствующее имя');
+  await page.getByRole('combobox', { name: 'Статус', exact: true }).selectOption('cancelled');
+  await page.getByRole('button', { name: 'Схема', exact: true }).click();
+  await page.getByRole('button', { name: /^Стол 1, .*занят$/ }).click();
+  await expect(page.getByRole('dialog')).toContainText(guestName);
+  await page.getByRole('button', { name: 'Закрыть' }).click();
+  await page.getByLabel('Время на схеме').fill('21:15');
+  await expect(page.getByRole('button', { name: /^Стол 1, .*свободен$/ })).toBeVisible();
   await page.getByRole('button', { name: 'Список', exact: true }).click();
+  await page.getByLabel('Поиск по броням').clear();
+  await page.getByRole('combobox', { name: 'Статус', exact: true }).selectOption('');
   const active = page.getByRole('button', { name: new RegExp(guestName + '.*Подтверждена') });
   await active.click();
   await page.getByRole('dialog', { name: 'Бронирование' }).getByRole('button', { name: 'Отменить', exact: true }).click();
@@ -86,6 +119,31 @@ test('constructor can load, save and publish the draft and see its revision hist
   await page.getByRole('button', { name: 'Закрыть' }).click();
   await page.getByRole('button', { name: 'Выйти из редактора' }).click();
   await expect(page.getByRole('button', { name: 'Редактировать схему' })).toBeVisible();
+});
+
+test('ending the current session returns to the public booking view and clears private input', async ({ page }) => {
+  await page.goto('/');
+  await login(page, 'guest');
+  await page.getByLabel('Дата', { exact: true }).fill(dateAfter(9));
+  await page.getByRole('button', { name: /^Стол 1, .*свободен/ }).click();
+  await page.getByRole('button', { name: 'Забронировать', exact: true }).click();
+  await page.getByLabel('Телефон для связи').fill('+79995557777');
+  await page.getByRole('dialog').press('Escape');
+  const sessions = page.getByRole('button', { name: 'Сессии' });
+  await sessions.click();
+  const dialog = page.getByRole('dialog', { name: 'Активные сессии' });
+  await dialog.press('Escape');
+  await expect(sessions).toBeFocused();
+  await sessions.click();
+  await dialog.getByRole('button', { name: 'Выйти', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Войти', exact: true })).toBeVisible();
+  await login(page, 'guest');
+  await page.getByLabel('Дата', { exact: true }).fill(dateAfter(9));
+  await page.getByRole('button', { name: /^Стол 1, .*свободен/ }).click();
+  await page.getByRole('button', { name: 'Забронировать', exact: true }).click();
+  await expect(page.getByLabel('Телефон для связи')).toHaveValue('');
+  await page.getByRole('dialog').press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('mobile guest can browse the floor and tables without page overflow', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { CalendarRange, LayoutGrid, List, Plus } from 'lucide-react';
 import type { MockFloor } from '../../../../shared/floor-plan';
 import { api } from '../../auth/api';
@@ -9,6 +9,8 @@ import { errorMessage, localDate, localTime, statusLabel, toInstant, useLiveEven
 type Mode = 'timeline' | 'list' | 'map';
 type Edit = 'create' | 'move' | 'cancel';
 const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0') + ':00');
+const occupancyLabels = { available: 'Свободен', reserved: 'Забронирован', held: 'Гость оформляет бронь', cleaning: 'Время на уборку', disabled: 'Недоступен' };
+type TableOccupancy = { state: keyof typeof occupancyLabels; reservation?: Reservation };
 
 export function ManagerView() {
   const updates = useLiveEvents();
@@ -28,21 +30,52 @@ export function ManagerView() {
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
   const [now, setNow] = useState(Date.now);
+  const [snapshot, setSnapshot] = useState<{ query: string; tables: Record<string, TableOccupancy> }>();
+  const [mapError, setMapError] = useState('');
+  const [mapTable, setMapTable] = useState('');
 
   const floor = floors.find(item => item.id === floorId) ?? floors[0];
   const tables = floor?.zones.filter(zone => !zoneId || zone.id === zoneId).flatMap(zone => zone.tables) ?? [];
-  const allTables = floors.flatMap(item => item.zones.flatMap(zone => zone.tables.map(table => ({ ...table, floor: item.name, zone: zone.name }))));
+  const allTables = floors.flatMap(item => item.zones.filter(zone => zone.isActive && !['entry', 'service'].includes(zone.type))
+    .flatMap(zone => zone.tables.filter(table => table.isReservable).map(table => ({ ...table, floor: item.name, zone: zone.name }))));
+  const initialTable = allTables.find(table => tables.some(current => current.id === table.id)) ?? allTables[0];
+  const positionTimeline = useCallback((element: HTMLDivElement | null) => {
+    if (element) element.scrollLeft = 600;
+  }, []);
   const dayStart = date ? +toInstant(date, '00:00') : 0;
   const dayEnd = dayStart + 86_400_000;
-  const selected = reservations.find(item => item.id === selectedId);
+  const depicted = +toInstant(date, at);
+  const mapQuery = mode === 'map' && floor && date && at && Number.isFinite(depicted)
+    ? new URLSearchParams({ floorId: floor.id, at: new Date(depicted).toISOString() }).toString() : '';
+  const mapTables = snapshot?.query === mapQuery ? snapshot.tables : {};
+  const selected = mode === 'map' ? Object.values(mapTables).find(item => item.reservation?.id === selectedId)?.reservation
+    : reservations.find(item => item.id === selectedId);
   const filters = date ? new URLSearchParams({ from: new Date(dayStart).toISOString(), to: new Date(dayEnd).toISOString(),
     ...(floor ? { floorId: floor.id } : {}), ...(zoneId ? { zoneId } : {}), ...(status ? { status } : {}),
   }).toString() : '';
   const shown = reservations.filter(item => (item.guestName + ' ' + item.guestPhone + ' ' + item.tableNumber).toLowerCase().includes(search.toLowerCase().trim()));
   const late = (item: Reservation) => item.status === 'confirmed' && now >= +new Date(item.startTime) + 1_200_000;
-  const depicted = +toInstant(date, at);
-  const occupancy: Record<string, Availability> = Object.fromEntries(tables.map(table => [table.id,
-    shown.some(item => item.tableId === table.id && ['confirmed','seated'].includes(item.status) && +new Date(item.startTime) <= depicted && +new Date(item.endTime) + 900_000 > depicted) ? 'occupied' : 'available']));
+  const occupancy: Record<string, Availability> = Object.fromEntries(Object.entries(mapTables).map(([id, item]) =>
+    [id, item.state === 'available' || item.state === 'disabled' ? item.state : 'occupied']));
+  const inspectedTable = tables.find(table => table.id === mapTable);
+
+  useEffect(() => {
+    if (!mapQuery) return;
+    let current = true;
+    let timer: number;
+    async function update() {
+      try {
+        const data = await api<Record<string, TableOccupancy>>('/v1/booking/occupancy?' + mapQuery);
+        if (current) { setSnapshot({ query: mapQuery, tables: data }); setMapError(''); }
+      } catch (cause) {
+        if (current) { setSnapshot(undefined); setMapError(errorMessage(cause)); }
+      } finally {
+        if (current) timer = window.setTimeout(update, 15_000);
+      }
+    }
+    void update();
+    return () => { current = false; window.clearTimeout(timer); };
+  }, [mapQuery, updates.bookings, updates.layout, reload]);
 
   useEffect(() => {
     let current = true;
@@ -110,9 +143,9 @@ export function ManagerView() {
         <label><span>Зона</span><select value={zoneId} onChange={event => setZoneId(event.target.value)}><option value="">Все зоны</option>
           {floor?.zones.map(zone => <option key={zone.id} value={zone.id}>{zone.name}</option>)}
         </select></label>
-        <label><span>Статус</span><select value={status} onChange={event => setStatus(event.target.value)}><option value="">Все статусы</option>
+        {mode !== 'map' && <label><span>Статус</span><select value={status} onChange={event => setStatus(event.target.value)}><option value="">Все статусы</option>
           {Object.entries(statusLabel).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-        </select></label>
+        </select></label>}
       </div>
       <div className="section-heading staff-view-bar">
         <div className="segmented" aria-label="Вид журнала">
@@ -120,10 +153,10 @@ export function ManagerView() {
           <button aria-pressed={mode === 'list'} onClick={() => setMode('list')}><List size={16} /> Список</button>
           <button aria-pressed={mode === 'map'} onClick={() => setMode('map')}><LayoutGrid size={16} /> Схема</button>
         </div>
-        <input aria-label="Поиск по броням" placeholder="Имя, телефон, стол" value={search} onChange={event => setSearch(event.target.value)} />
+        {mode !== 'map' && <input aria-label="Поиск по броням" placeholder="Имя, телефон, стол" value={search} onChange={event => setSearch(event.target.value)} />}
       </div>
       {error && <p className="error-box" role="alert">{error} <button className="text-button" onClick={() => setReload(value => value + 1)}>Повторить</button></p>}
-      {mode === 'timeline' && <div className="timeline-scroll" tabIndex={0} aria-label="Шахматка на 24 часа" ref={element => { if (element && element.scrollLeft === 0) element.scrollLeft = 600; }}>
+      {mode === 'timeline' && <div className="timeline-scroll" tabIndex={0} aria-label="Шахматка на 24 часа" ref={positionTimeline}>
         <div className="timeline">
           <div className="timeline-line timeline-head"><strong>Стол</strong><div className="timeline-hours">{hours.map(hour => <span key={hour}>{hour}</span>)}</div></div>
           {tables.map(table => <div key={table.id} className="timeline-line"><strong>{table.number} <small>{table.seats} мест</small></strong>
@@ -148,8 +181,11 @@ export function ManagerView() {
       </div>}
       {mode === 'map' && floor && <>
         <label className="map-time">Время на схеме <input type="time" value={at} onChange={event => setAt(event.target.value)} /></label>
+        {mapError && <p role="alert" className="error-box">{mapError}</p>}
+        {inspectedTable && mapTables[mapTable] && <p role="status">Стол {inspectedTable.number} · {occupancyLabels[mapTables[mapTable].state]}</p>}
         <div className="plan-viewport"><FloorPlanSVG floor={{ ...floor, zones: floor.zones.filter(zone => !zoneId || zone.id === zoneId) }} mode="manager" availabilityMap={occupancy} onTableClick={table => {
-          const item = shown.find(item => item.tableId === table.id && ['confirmed','seated'].includes(item.status) && +new Date(item.startTime) <= depicted && +new Date(item.endTime) > depicted);
+          setMapTable(table.id);
+          const item = mapTables[table.id]?.reservation;
           if (item) openReservation(item);
         }} /></div>
       </>}
@@ -159,8 +195,8 @@ export function ManagerView() {
       {operationError && <p className="error-box" role="alert">{operationError}</p>}
       {edit && <form className="stack-form" onSubmit={submitEdit} key={edit}>
         {edit === 'cancel' ? <label>Причина отмены<textarea name="reason" required minLength={2} maxLength={500} rows={3} /></label> : <>
-          <label>Стол<select name="table" defaultValue={selected?.tableId ?? allTables.find(table => table.isReservable)?.id} required>
-            {allTables.filter(table => table.isReservable).map(table => <option key={table.id} value={table.id}>{table.number} · {table.zone} · {table.floor}</option>)}
+          <label>Стол<select name="table" defaultValue={selected?.tableId ?? initialTable?.id} required>
+            {allTables.map(table => <option key={table.id} value={table.id}>{table.number} · {table.zone} · {table.floor}</option>)}
           </select></label>
           <div className="form-grid">
             <label>Дата<input name="date" type="date" min={localDate()} defaultValue={selected ? localDate(+new Date(selected.startTime)) : date} required /></label>

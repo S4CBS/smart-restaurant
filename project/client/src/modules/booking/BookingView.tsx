@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, CalendarDays, Clock3, LayoutGrid, List, MapPin, Minus, Plus, Users } from 'lucide-react';
-import { api } from '../../auth/api';
+import { api, ApiError } from '../../auth/api';
 import { useAuth } from '../../auth/AuthContext';
 import { FloorPlanSVG } from '../../components/FloorPlanSVG';
 import { Dialog } from '../../components/Dialog';
@@ -27,7 +27,7 @@ export function BookingView({ onSignIn }: { onSignIn: () => void }) {
   const [personal, setPersonal] = useState(false);
   const [past, setPast] = useState(false);
   const [zoom, setZoom] = useState(1);
-  const [hold, setHold] = useState<{ id: string; expiresAt: string } | null>(null);
+  const [hold, setHold] = useState<{ id: string; expiresAt: string; tableNumber: string; startTime: string; guests: number } | null>(null);
   const [remaining, setRemaining] = useState(0);
   const [phone, setPhone] = useState('');
   const [comment, setComment] = useState('');
@@ -95,19 +95,23 @@ export function BookingView({ onSignIn }: { onSignIn: () => void }) {
     setActionError('');
     setBusy(true);
     try {
-      setHold(await api('/v1/booking/holds', { method: 'POST', body: { ...slot, tableId: selected.id, guests } }));
+      const result = await api<{ id: string; expiresAt: string }>('/v1/booking/holds', { method: 'POST', body: { ...slot, tableId: selected.id, guests } });
+      setHold({ ...result, tableNumber: String(selected.number), startTime: slot.startTime, guests });
     } catch (error) {
       setActionError(errorMessage(error));
       setRefresh(value => value + 1);
     } finally { setBusy(false); }
   }
 
-  function closeHold() {
+  async function closeHold() {
     if (!hold || busy) return;
-    const id = hold.id;
-    setHold(null);
+    setBusy(true);
     setActionError('');
-    void api('/v1/booking/holds/' + id, { method: 'DELETE' }).catch(error => setActionError(errorMessage(error)));
+    try {
+      await api('/v1/booking/holds/' + hold.id, { method: 'DELETE' });
+      setHold(null);
+      setRefresh(value => value + 1);
+    } catch (error) { setActionError(errorMessage(error)); } finally { setBusy(false); }
   }
 
   async function confirm(event: FormEvent) {
@@ -121,7 +125,13 @@ export function BookingView({ onSignIn }: { onSignIn: () => void }) {
       setConfirmation(result);
       setComment('');
       setRefresh(value => value + 1);
-    } catch (error) { setActionError(errorMessage(error)); } finally { setBusy(false); }
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'HOLD_EXPIRED') {
+        setHold(null);
+        setRefresh(value => value + 1);
+      }
+      setActionError(errorMessage(error));
+    } finally { setBusy(false); }
   }
 
   async function cancelVisit() {
@@ -237,14 +247,16 @@ export function BookingView({ onSignIn }: { onSignIn: () => void }) {
         </>
       )}
 
-      {hold && selected && <Dialog title={'Бронирование · стол ' + selected.number} onClose={closeHold}>
+      {hold && <Dialog title={'Бронирование · стол ' + hold.tableNumber} onClose={closeHold}>
         <p className="muted">{remaining ? 'Стол удерживается ещё ' + Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0') : 'Время удержания истекло.'}</p>
         <form className="stack-form" onSubmit={confirm}>
-          <div className="reservation-summary">{slot && visitDate(slot.startTime)} · {guests} чел.</div>
+          <div className="reservation-summary">{visitDate(hold.startTime)} · {hold.guests} чел.</div>
           <label>Телефон для связи<input type="tel" autoComplete="tel" required minLength={8} maxLength={30} value={phone} onChange={event => setPhone(event.target.value)} /></label>
           <label>Пожелания<textarea maxLength={1000} rows={3} value={comment} onChange={event => setComment(event.target.value)} /></label>
           {actionError && <p role="alert" className="error-box">{actionError}</p>}
-          <button className="button button-primary" disabled={busy || !remaining}>Подтвердить бронь</button>
+          {remaining > 0
+            ? <button className="button button-primary" disabled={busy}>Подтвердить бронь</button>
+            : <button type="button" className="button button-primary" disabled={busy} onClick={closeHold}>Вернуться к выбору стола</button>}
         </form>
       </Dialog>}
       {confirmation && <Dialog title="Бронь подтверждена" onClose={() => setConfirmation(null)}>

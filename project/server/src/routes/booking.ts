@@ -103,6 +103,24 @@ function present(r: WithDetails, manual = false) {
   };
 }
 
+booking.get('/occupancy', requireAuth, staff, route(async (req, res) => {
+  const { floorId, at } = z.object({ floorId: uuid, at: z.string().datetime().transform(value => new Date(value)) }).parse(req.query);
+  const active = { startTime: { lte: at }, endTime: { gt: new Date(+at - buffer) } };
+  const tables = await prisma.table.findMany({
+    where: { archived: false, zone: { floorId } },
+    select: { id: true, isReservable: true, zone: { select: { isActive: true, type: true } },
+      holds: { where: { ...active, expiresAt: { gt: new Date() } }, select: { id: true }, take: 1 },
+      reservations: { where: { ...active, status: { in: [...busyStatus] } }, include, take: 1 } },
+  });
+  res.json(Object.fromEntries(tables.map(table => {
+    const visit = table.reservations[0];
+    if (visit) return [table.id, { state: +visit.endTime <= +at ? 'cleaning' : 'reserved', reservation: present(visit) }];
+    if (table.holds.length) return [table.id, { state: 'held' }];
+    const disabled = !table.isReservable || !table.zone.isActive || ['service', 'entry'].includes(table.zone.type);
+    return [table.id, { state: disabled ? 'disabled' : 'available' }];
+  })));
+}));
+
 booking.get('/reservations', requireAuth, requireRole('guest', 'manager', 'admin'), route(async (req, res) => {
   const params = z.object({ from: z.string().datetime(), to: z.string().datetime(), floorId: uuid,
     zoneId: uuid, status: z.enum(['confirmed', 'seated', 'completed', 'cancelled', 'no_show']) }).partial().parse(req.query);

@@ -165,8 +165,7 @@ export const FloorPlanSVG: React.FC<FloorPlanSVGProps> = ({
   };
 
   const statusFor = (table: MockTable): Status => {
-    if (mode === 'booking') return availabilityMap[table.id] ?? 'neutral';
-    if (mode === 'manager') return availabilityMap[table.id] === 'occupied' ? 'occupied' : 'available';
+    if (mode !== 'constructor') return availabilityMap[table.id] ?? 'neutral';
     return table.isReservable ? 'available' : 'not_suitable';
   };
 

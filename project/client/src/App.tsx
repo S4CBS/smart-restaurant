@@ -34,14 +34,21 @@ function Shell() {
   const [tab, setTab] = useState<Tab>('booking');
   const [signIn, setSignIn] = useState(false);
   const [sessionsOpen, setSessionsOpen] = useState(false);
+  const [bookingSession, setBookingSession] = useState(0);
+  const [logoutError, setLogoutError] = useState('');
   const tabs: Tab[] = permissions.get(user?.role ?? '') ?? ['booking'];
   const current = tabs.includes(tab) ? tab : 'booking';
   const showAuth = ready && !user && signIn;
 
-  function signOut() {
-    setTab('booking');
-    setSignIn(false);
-    void logout();
+  async function signOut() {
+    setLogoutError('');
+    try {
+      await logout();
+      setTab('booking');
+      setSignIn(false);
+      setSessionsOpen(false);
+      setBookingSession(value => value + 1);
+    } catch { setLogoutError('Не удалось выйти. Проверьте соединение и повторите попытку.'); }
   }
 
   return <>
@@ -63,13 +70,14 @@ function Shell() {
         </div>
       </header>
       <main id="main" className="shell-wrap shell-main">
-        {current === 'booking' && <BookingView onSignIn={() => setSignIn(true)} />}
+        {logoutError && !sessionsOpen && <p className="error-box" role="alert">{logoutError}</p>}
+        {current === 'booking' && <BookingView key={bookingSession} onSignIn={() => setSignIn(true)} />}
         {current === 'manager' && <ManagerView />}
         {current === 'constructor' && <ConstructorView />}
         {current === 'admin' && <AdminView />}
       </main>
       <footer className="site-footer"><div className="shell-wrap"><span>Maison Lumière</span><span>Малая Бронная, 4 · Москва</span></div></footer>
-      {user && <SessionsPanel open={sessionsOpen} onClose={() => setSessionsOpen(false)} />}
+      {user && sessionsOpen && <SessionsPanel logoutError={logoutError} onClose={() => setSessionsOpen(false)} onSignOut={signOut} />}
     </div>
     {showAuth && <>
       <button className="button button-outline auth-back" onClick={() => setSignIn(false)}><ArrowLeft size={17} /> К бронированию</button>

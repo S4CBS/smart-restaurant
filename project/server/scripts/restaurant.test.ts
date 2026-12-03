@@ -96,6 +96,11 @@ test('guest reservations, concurrent holds, live updates, role isolation and pub
   const free = tables.filter(table => statuses.data[table.id] === 'available');
   assert.ok(free.length >= 2);
   const [table, destination] = free;
+  const floor = floors.find(item => item.zones.some(zone => zone.id === table.zoneId))!;
+  const occupancy = (time: number, token: string) => request('/v1/booking/occupancy?' + new URLSearchParams({
+    floorId: floor.id, at: new Date(time).toISOString(),
+  }), 'GET', undefined, token);
+  expectStatus(await occupancy(start, guest), 403);
   expectStatus(await request('/v1/layout/draft', 'GET', undefined, guest), 403);
   expectStatus(await request('/v1/admin/users', 'GET', undefined, manager), 403);
   expectStatus(await request(bookingPath, 'GET', undefined, constructor), 403);
@@ -120,11 +125,15 @@ test('guest reservations, concurrent holds, live updates, role isolation and pub
     const other = [guest, contender][1 - winner];
     expectStatus(await request(bookingPath, 'POST', { holdId: hold, guestPhone: '+79991234567' }, other), 409);
     assert.equal((await available(interval)).data[table.id], 'occupied');
+    assert.deepEqual((await occupancy(start, manager)).data[table.id], { state: 'held' });
   } finally { socket.disconnect(); }
 
   const created = await request(bookingPath, 'POST', { holdId: hold, guestPhone: '+79991234567', comment: 'У окна' }, owner);
   expectStatus(created, 201);
   const id = created.data.id;
+  assert.equal((await occupancy(start, manager)).data[table.id].reservation.id, id);
+  assert.equal((await occupancy(start + 120 * 60_000, manager)).data[table.id].state, 'cleaning');
+  assert.deepEqual((await occupancy(start + 135 * 60_000, manager)).data[table.id], { state: 'available' });
   expectStatus(await request(bookingPath, 'POST', { holdId: hold, guestPhone: '+79991234567' }, owner), 409);
   expectStatus(await request(bookingPath + '/' + id + '/status', 'PATCH', { status: 'no_show' }, manager), 409);
   assert.equal((await available(slot(start + 134 * 60_000))).data[table.id], 'occupied');
