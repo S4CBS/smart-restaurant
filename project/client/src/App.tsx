@@ -71,9 +71,9 @@ function Shell() {
           <div className="account-actions">
             {user ? <>
               <span className="account-name">{user.name}</span>
-              <button className="icon-button" aria-label="Сессии" title="Сессии" onClick={() => setSessionsOpen(true)}><Shield size={17} /></button>
-              <button className="icon-button" aria-label="Выйти" title="Выйти" onClick={signOut}><LogOut size={17} /></button>
-            </> : <button className="button button-outline" onClick={() => setSignIn(true)}>Войти <ArrowRight size={16} /></button>}
+              <button className="icon-button" aria-label="Сессии" title="Сессии" onClick={() => setSessionsOpen(true)}><Shield size={17} aria-hidden="true" /></button>
+              <button className="icon-button" aria-label="Выйти" title="Выйти" onClick={signOut}><LogOut size={17} aria-hidden="true" /></button>
+            </> : <button className="button button-outline" onClick={() => setSignIn(true)}>Войти <ArrowRight size={16} aria-hidden="true" /></button>}
           </div>
         </div>
       </header>
@@ -88,7 +88,7 @@ function Shell() {
       {user && sessionsOpen && <SessionsPanel logoutError={logoutError} onClose={() => setSessionsOpen(false)} onSignOut={signOut} />}
     </div>
     {showAuth && <>
-      <button className="button button-outline auth-back" onClick={() => setSignIn(false)}><ArrowLeft size={17} /> К бронированию</button>
+      <button className="button button-outline auth-back" onClick={() => setSignIn(false)}><ArrowLeft size={17} aria-hidden="true" /> К бронированию</button>
       <AuthScreen />
     </>}
   </>;

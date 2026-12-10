@@ -174,18 +174,18 @@ export function BookingView({ onSignIn }: { onSignIn: () => void }) {
     <section aria-labelledby="booking-heading">
       <header className="booking-hero">
         <div>
-          <div className="hero-location"><MapPin size={15} /> Малая Бронная, 4 · Москва</div>
+          <div className="hero-location"><MapPin size={15} aria-hidden="true" /> Малая Бронная, 4 · Москва</div>
           <h1 id="booking-heading">Бронирование столика</h1>
           <p>Выберите время визита и стол на схеме ресторана.</p>
         </div>
         {user?.role === 'guest' && <button className="button button-outline" onClick={() => setPersonal(!personal)}>
-          {showPersonal ? 'Вернуться к схеме' : 'Мои брони'} <ArrowRight size={17} />
+          {showPersonal ? 'Вернуться к схеме' : 'Мои брони'} <ArrowRight size={17} aria-hidden="true" />
         </button>}
       </header>
 
       {showPersonal ? (
         <div className="surface personal-bookings">
-          <div className="section-heading"><h2>Мои брони</h2><div className="segmented">
+          <div className="section-heading"><h2>Мои брони</h2><div className="segmented" role="group" aria-label="Фильтр личных броней">
             <button aria-pressed={!past} onClick={() => setPast(false)}>Предстоящие</button>
             <button aria-pressed={past} onClick={() => setPast(true)}>История</button>
           </div></div>
@@ -202,12 +202,12 @@ export function BookingView({ onSignIn }: { onSignIn: () => void }) {
       ) : (
         <>
           <div className="surface visit-controls" aria-label="Параметры визита">
-            <label><span><CalendarDays size={16} /> Дата</span><input type="date" min={localDate()} value={date} onChange={event => { setDate(event.target.value); setSelectedId(''); }} /></label>
-            <label><span><Clock3 size={16} /> Время в Москве</span><input type="time" value={time} onChange={event => { setTime(event.target.value); setSelectedId(''); }} /></label>
-            <label><span><Users size={16} /> Гостей</span><select value={guests} onChange={event => { setGuests(+event.target.value); setSelectedId(''); }}>
+            <label><span><CalendarDays size={16} aria-hidden="true" /> Дата</span><input type="date" min={localDate()} value={date} onChange={event => { setDate(event.target.value); setSelectedId(''); }} /></label>
+            <label><span><Clock3 size={16} aria-hidden="true" /> Время в Москве</span><input type="time" value={time} onChange={event => { setTime(event.target.value); setSelectedId(''); }} /></label>
+            <label><span><Users size={16} aria-hidden="true" /> Гостей</span><select value={guests} onChange={event => { setGuests(+event.target.value); setSelectedId(''); }}>
               {Array.from({ length: 20 }, (_, i) => <option key={i + 1}>{i + 1}</option>)}
             </select></label>
-            <label><span><Clock3 size={16} /> Длительность</span><select value={duration} onChange={event => { setDuration(+event.target.value); setSelectedId(''); }}>
+            <label><span><Clock3 size={16} aria-hidden="true" /> Длительность</span><select value={duration} onChange={event => { setDuration(+event.target.value); setSelectedId(''); }}>
               {[60, 90, 120, 150, 180, 240].map(value => <option key={value} value={value}>{Math.floor(value / 60)} ч {value % 60 ? '30 мин' : ''}</option>)}
             </select></label>
           </div>
@@ -218,20 +218,20 @@ export function BookingView({ onSignIn }: { onSignIn: () => void }) {
             <div className="surface plan-card">
               <div className="section-heading">
                 <div><h2>Схема зала</h2><p aria-live="polite" className="muted">{availabilityKey === query && query ? 'Свободных столов: ' + availableCount : 'Выберите дату и время'}</p></div>
-                <div className="segmented" aria-label="Вид зала">
-                  <button aria-pressed={mode === 'map'} onClick={() => setMode('map')}><LayoutGrid size={15} /> Схема</button>
-                  <button aria-pressed={mode === 'list'} onClick={() => setMode('list')}><List size={17} /> Список</button>
+                <div className="segmented" role="group" aria-label="Вид зала">
+                  <button aria-pressed={mode === 'map'} onClick={() => setMode('map')}><LayoutGrid size={15} aria-hidden="true" /> Схема</button>
+                  <button aria-pressed={mode === 'list'} onClick={() => setMode('list')}><List size={17} aria-hidden="true" /> Список</button>
                 </div>
               </div>
               <div className="plan-toolbar">
-                <div className="segmented" aria-label="Этаж">
+                <div className="segmented" role="group" aria-label="Этаж">
                   {floors.map(item => <button key={item.id} aria-pressed={floor.id === item.id} onClick={() => { setActiveFloor(item.id); setSelectedId(''); setZoom(1); }}>
                     {displayFloor(item.name)}
                   </button>)}
                 </div>
                 {mode === 'map' && <div className="zoom-group">
-                  <button className="icon-button" aria-label="Уменьшить масштаб" disabled={zoom <= 0.8} onClick={() => setZoom(value => Math.max(0.8, value - 0.2))}><Minus size={16} /></button>
-                  <button className="icon-button" aria-label="Увеличить масштаб" disabled={zoom >= 2} onClick={() => setZoom(value => Math.min(2, value + 0.2))}><Plus size={16} /></button>
+                  <button className="icon-button" aria-label="Уменьшить масштаб" disabled={zoom <= 0.8} onClick={() => setZoom(value => Math.max(0.8, value - 0.2))}><Minus size={16} aria-hidden="true" /></button>
+                  <button className="icon-button" aria-label="Увеличить масштаб" disabled={zoom >= 2} onClick={() => setZoom(value => Math.min(2, value + 0.2))}><Plus size={16} aria-hidden="true" /></button>
                 </div>}
               </div>
               {mode === 'map' ? <div className="plan-viewport" tabIndex={0} aria-label="Прокручиваемая схема зала">
@@ -248,7 +248,14 @@ export function BookingView({ onSignIn }: { onSignIn: () => void }) {
             </div>
 
             <aside className="surface selection-card">
-              <span className="icon-tile"><Users size={24} /></span>
+              <div className="selection-top">
+                <span className="icon-tile"><Users size={24} aria-hidden="true" /></span>
+                {selected && shownAvailability[selected.id] && (
+                  <span className={'status-pill state-' + shownAvailability[selected.id]}>
+                    {availabilityLabel[shownAvailability[selected.id]]}
+                  </span>
+                )}
+              </div>
               <h2>{selected ? 'Стол ' + selected.number : 'Выберите стол'}</h2>
               {selected ? <>
                 <p>{selectedZone?.name} · {seatCount(selected.seats)}</p>
@@ -256,7 +263,7 @@ export function BookingView({ onSignIn }: { onSignIn: () => void }) {
                 {selectedZone?.photoUrl && <img className="zone-image" src={selectedZone.photoUrl} alt={selectedZone.name} />}
                 <dl><div><dt>Визит</dt><dd>{slot ? visitDate(slot.startTime) : 'Выберите время'}</dd></div><div><dt>Гостей</dt><dd>{guests}</dd></div></dl>
                 <button className="button button-primary" disabled={shownAvailability[selected.id] !== 'available' || busy || Boolean(user && user.role !== 'guest')} onClick={() => void beginBooking()}>
-                  {user ? 'Забронировать' : 'Войти и забронировать'} <ArrowRight size={17} />
+                  {user ? 'Забронировать' : 'Войти и забронировать'} <ArrowRight size={17} aria-hidden="true" />
                 </button>
                 {user && user.role !== 'guest' && <p className="muted">Сотрудники оформляют брони в журнале зала.</p>}
               </> : <p className="muted">Нажмите на стол, чтобы узнать его расположение и вместимость.</p>}

@@ -6,7 +6,7 @@ import { errorMessage, visitDate } from '../../restaurant';
 const roles = { guest: 'Гость', manager: 'Менеджер', constructor: 'Конструктор', admin: 'Администратор' };
 type Role = keyof typeof roles;
 interface Account { id: string; name: string; email: string; role: Role; isBlocked: boolean; _count: { reservations: number } }
-interface Audit { id: string; action: string; entityType: string; entityId: string; createdAt: string; user: { name: string } | null }
+interface Audit { id: string; action: string; entityType: string; entityId: string; payload?: { error?: string; comment?: string } | null; createdAt: string; user: { name: string } | null }
 const auditLabel: Record<string, string> = {
   PUBLISH_LAYOUT: 'Публикация планировки', UPDATE_USER: 'Изменение прав пользователя', CREATE_RESERVATION: 'Новая бронь',
   MOVE_RESERVATION: 'Перенос брони', RESERVATION_CANCELLED: 'Отмена брони', RESERVATION_NO_SHOW: 'Неявка',
@@ -51,7 +51,10 @@ export function AdminView() {
       </div>}
       {error && <p role="alert" className="error-box">{error}</p>}
       {view === 'users' ? accounts.map(account => <article className="reservation-row" key={account.id}>
-        <div><strong>{account.name}</strong><p>{account.email} · Неявок: {account._count.reservations}{account._count.reservations >= 3 ? ' (порог ≥ 3)' : ''}</p></div>
+        <div><strong>{account.name}</strong><p>{account.email}</p></div>
+        <span className={'status-pill' + (account._count.reservations >= 3 ? ' is-late' : '')}>
+          Неявок: {account._count.reservations}{account._count.reservations >= 3 ? ' · порог ≥ 3' : ''}
+        </span>
         <select aria-label={'Роль: ' + account.email} value={account.role} disabled={account.id === user?.id || Boolean(busy)}
           onChange={event => void update(account, { role: event.target.value as Role })}>
           {Object.entries(roles).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
@@ -59,7 +62,10 @@ export function AdminView() {
         <button className="button button-outline" disabled={account.id === user?.id || Boolean(busy)}
           onClick={() => void update(account, { isBlocked: !account.isBlocked })}>{account.isBlocked ? 'Разблокировать' : 'Заблокировать'}</button>
       </article>) : audit.map(item => <article className="reservation-row" key={item.id}>
-        <div><strong>{auditLabel[item.action] ?? item.action}</strong><p>{item.user?.name ?? 'Система'} · {item.entityId?.slice(0, 8)}</p></div>
+        <div>
+          <strong>{auditLabel[item.action] ?? item.action}</strong>
+          <p>{item.user?.name ?? 'Система'} · {item.entityId?.slice(0, 8)}{item.payload?.error ? ' · ' + item.payload.error : ''}</p>
+        </div>
         <span>{visitDate(item.createdAt)}</span>
       </article>)}
       {!(view === 'users' ? accounts : audit).length && <p className="muted">Записей пока нет.</p>}

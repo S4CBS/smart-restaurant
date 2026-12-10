@@ -3,6 +3,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { createServer } from 'node:http';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { config, smtpConfigured } from './config';
 import { authRouter } from './routes/auth';
 import { layout } from './routes/layout';
@@ -39,19 +40,22 @@ export function createApp() {
   return app;
 }
 
-const server = createServer(createApp());
-const live = attachLive(server);
-server.listen(config.port, () => {
-  console.info(`API: http://localhost:${config.port}`);
-  console.info(`SMTP: ${smtpConfigured ? 'настроен' : 'режим разработки'}`);
-});
-
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(signal, () => {
-    live.close(() => void prisma.$disconnect().finally(() => process.exit(0)));
+const isEntrypoint = Boolean(process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url)));
+if (isEntrypoint) {
+  const server = createServer(createApp());
+  const live = attachLive(server);
+  server.listen(config.port, () => {
+    console.info(`API: http://localhost:${config.port}`);
+    console.info(`SMTP: ${smtpConfigured ? 'настроен' : 'режим разработки'}`);
   });
+
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+    process.once(signal, () => {
+      live.close(() => void prisma.$disconnect().finally(() => process.exit(0)));
+    });
+  }
+  setInterval(() => {
+    void cleanupCodes().catch(console.error);
+    void prisma.bookingHold.deleteMany({ where: { expiresAt: { lte: new Date() } } }).catch(console.error);
+  }, 60_000).unref();
 }
-setInterval(() => {
-  void cleanupCodes().catch(console.error);
-  void prisma.bookingHold.deleteMany({ where: { expiresAt: { lte: new Date() } } }).catch(console.error);
-}, 60_000).unref();

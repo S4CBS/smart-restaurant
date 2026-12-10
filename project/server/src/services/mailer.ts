@@ -1,24 +1,32 @@
 import nodemailer, { type Transporter } from 'nodemailer';
-import { config, smtpConfigured } from '../config';
+import { config, isSmtpConfigured } from '../config';
 
 let transport: Transporter | null = null;
+
+export function resetTransportForTest() {
+  if (transport && typeof transport.close === 'function') transport.close();
+  transport = null;
+}
 
 const getTransport = (): Transporter => {
   if (transport) return transport;
 
-  if (!smtpConfigured && process.env.NODE_ENV === 'production') throw new Error('SMTP is required.');
+  const configured = isSmtpConfigured();
+  if (!configured && process.env.NODE_ENV === 'production') throw new Error('SMTP is required.');
 
-  transport = smtpConfigured
+  const hasAuth = Boolean(config.mail.user && config.mail.pass);
+  const timeout = config.mail.timeoutMs;
+  transport = configured
     ? nodemailer.createTransport({
         disableFileAccess: true,
         disableUrlAccess: true,
         host: config.mail.host,
         port: config.mail.port,
         secure: config.mail.secure,
-        connectionTimeout: 10_000,
-        greetingTimeout: 10_000,
-        socketTimeout: 10_000,
-        auth: { user: config.mail.user, pass: config.mail.pass },
+        connectionTimeout: timeout,
+        greetingTimeout: timeout,
+        socketTimeout: timeout,
+        ...(hasAuth ? { auth: { user: config.mail.user, pass: config.mail.pass } } : {}),
       })
     : nodemailer.createTransport({ jsonTransport: true });
 
@@ -58,7 +66,7 @@ export async function sendCodeEmail(email: string, code: string, purpose: Purpos
     html: htmlFor(code, purpose),
   });
 
-  if (!smtpConfigured) {
+  if (!isSmtpConfigured()) {
     console.info(`[mail:dev] ${email} · ${purpose} · код ${code}`);
   }
 
@@ -73,7 +81,7 @@ export async function sendBookingEmail(email: string, table: string, startTime: 
     subject: 'Бронирование подтверждено — Maison Lumière',
     text: 'Ждём вас ' + visit + ' по Москве. Номер стола: ' + table + '.',
   });
-  if (!smtpConfigured) {
+  if (!isSmtpConfigured()) {
     console.info(`[mail:dev] ${email} · booking · стол ${table} · ${visit}`);
   }
   return info;

@@ -10,7 +10,9 @@
     "db:push": "prisma db push",
     "db:generate": "prisma generate",
     "db:seed": "tsx prisma/seed.ts",
-    "test": "tsx --test scripts/restaurant.test.ts"
+    "smtp": "tsx scripts/local-smtp.ts",
+    "test:smtp": "tsx --test scripts/smtp.test.ts",
+    "test": "tsx --test scripts/restaurant.test.ts scripts/smtp.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.2.1",

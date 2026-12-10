@@ -4,7 +4,7 @@ import { Router, type Request, type Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '../db';
-import { config, smtpConfigured } from '../config';
+import { config, isSmtpConfigured } from '../config';
 import { sendCodeEmail } from '../services/mailer';
 import { issueCode, verifyCode, CodeError, canIssueCode } from '../services/codes';
 import {
@@ -74,7 +74,7 @@ authRouter.post('/register/request', route(async (req, res) => {
     ok: true,
     email,
     expiresInMinutes: config.codeTtlMinutes,
-    emailSent: smtpConfigured,
+    emailSent: isSmtpConfigured(),
     ...(config.devReturnCodes ? { devCode: code } : {}),
   });
 }));
@@ -217,7 +217,7 @@ authRouter.post('/password/request', route(async (req, res) => {
     const code = await issueCode(email, 'reset', { userId: user.id });
     try {
       await sendCodeEmail(email, code, 'reset');
-      payload.emailSent = smtpConfigured;
+      payload.emailSent = isSmtpConfigured();
       if (config.devReturnCodes) payload.devCode = code;
     } catch (error) {
       console.error('[mail] не удалось отправить письмо', error);
