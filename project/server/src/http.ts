@@ -23,6 +23,12 @@ export function handleError(error: Error, _req: Request, res: Response, _next: N
     return res.status(400).json({ error: 'VALIDATION', message: error instanceof ZodError
       ? 'Проверьте поле: ' + (error.issues[0]?.path.join('.') || 'параметры запроса') : 'Некорректный JSON.' });
   }
+  const code = (error as { code?: unknown; meta?: { code?: unknown } }).code;
+  const metaCode = (error as { meta?: { code?: unknown } }).meta?.code;
+  const msg = error.message || '';
+  if (code === 'P2028' || metaCode === '55P03' || msg.includes('55P03') || msg.toLowerCase().includes('lock timeout')) {
+    return res.status(409).json({ error: 'LOCK_TIMEOUT', message: 'Сервер занят, повторите попытку.' });
+  }
   console.error('[api]', error);
   return res.status(500).json({ error: 'INTERNAL', message: 'Внутренняя ошибка сервера.' });
 }
@@ -31,6 +37,7 @@ export function handleError(error: Error, _req: Request, res: Response, _next: N
 // change the available tables or inventory between a check and its write.
 export function inventory<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>) {
   return prisma.$transaction(async tx => {
+    await tx.$executeRaw`SET LOCAL lock_timeout = '2000ms'`;
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(42129731)`;
     return fn(tx);
   });

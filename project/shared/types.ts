@@ -15,7 +15,7 @@ export interface User {
   createdAt: string;
 }
 
-export type TableShape = 'round' | 'square' | 'rect';
+export type TableShape = 'round' | 'square' | 'rect' | 'oval';
 
 export interface Table {
   id: string;
@@ -58,7 +58,7 @@ export interface Floor {
   zones: Zone[];
 }
 
-export type ReservationStatus = 'confirmed' | 'completed' | 'cancelled' | 'no_show';
+export type ReservationStatus = 'confirmed' | 'seated' | 'completed' | 'cancelled' | 'no_show';
 
 export interface Reservation {
   id: string;

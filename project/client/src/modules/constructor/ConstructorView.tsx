@@ -1,4 +1,5 @@
-import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { hasPolygonSelfIntersection, polygonArea } from '../../../../shared/floor-plan';
 import type { MockDecor, MockFloor, MockTable, MockZone } from '../../../../shared/floor-plan';
 import type { Draft, LeaveEditor } from './ConstructorShell';
 import { FloorSettings } from './FloorSettings';
@@ -148,9 +149,11 @@ export function Editor({ draft, leaveEditor, onExit }: { draft: Draft; leaveEdit
   const selectedLabel = (currentFloor.labels || []).find((l) => l.id === selectedLabelId);
   const wall = selectedWall != null ? (currentFloor.walls || [])[selectedWall] : undefined;
 
+  const alertTimer = useRef<number | null>(null);
   const notify = (message: string) => {
+    if (alertTimer.current != null) window.clearTimeout(alertTimer.current);
     setAlert(message);
-    window.setTimeout(() => setAlert(null), 3600);
+    alertTimer.current = window.setTimeout(() => { setAlert(null); alertTimer.current = null; }, 3600);
   };
 
   const pushState = (next: MockFloor[]) => {
@@ -247,17 +250,31 @@ export function Editor({ draft, leaveEditor, onExit }: { draft: Draft; leaveEdit
     );
   };
 
+  const nextZoneTableNumber = (zone: MockZone, base?: string) => {
+    const used = new Set(zone.tables.map((t) => t.number.trim().toLowerCase()));
+    if (base) {
+      let candidate = `${base}А`;
+      let suffix = 2;
+      while (used.has(candidate.trim().toLowerCase())) {
+        candidate = `${base}А${suffix++}`;
+      }
+      return candidate;
+    }
+    let num = zone.tables.length + 1;
+    while (used.has(String(num))) num++;
+    return String(num);
+  };
+
   const addTable = (shape: MockTable['shape'], x?: number, y?: number) => {
     const zone = activeZone;
     if (!zone) return;
     const id = crypto.randomUUID();
-    const count = floors.flatMap((fl) => fl.zones.flatMap((z) => z.tables)).length;
     const size = shape === 'rect' ? [120, 80] : shape === 'oval' ? [140, 85] : shape === 'round' ? [85, 85] : [70, 70];
     const seats = shape === 'oval' ? 8 : shape === 'rect' ? 6 : shape === 'round' ? 4 : 2;
     const table: MockTable = {
       id,
       zoneId: zone.id,
-      number: String(count + 1),
+      number: nextZoneTableNumber(zone),
       seats,
       shape,
       x: x != null ? x - size[0] / 2 : 100,
@@ -335,8 +352,15 @@ export function Editor({ draft, leaveEditor, onExit }: { draft: Draft; leaveEdit
 
   const duplicateTable = () => {
     if (!selectedTable) return;
+    const zone = currentFloor.zones.find((z) => z.id === selectedTable.zoneId);
     const id = crypto.randomUUID();
-    const copy: MockTable = { ...selectedTable, id, number: `${selectedTable.number}А`, x: selectedTable.x + 30, y: selectedTable.y + 30 };
+    const copy: MockTable = {
+      ...selectedTable,
+      id,
+      number: zone ? nextZoneTableNumber(zone, selectedTable.number) : `${selectedTable.number}А`,
+      x: selectedTable.x + 30,
+      y: selectedTable.y + 30,
+    };
     pushState(
       patchFloor((fl) => ({
         ...fl,
@@ -918,32 +942,58 @@ export function Editor({ draft, leaveEditor, onExit }: { draft: Draft; leaveEdit
               <p className="mt-1 text-[12px] text-stone-500">Схема станет активной для гостей в бронировании.</p>
             </div>
 
-            <div className="space-y-4 px-6 py-5">
-              <label className="block">
-                <span className="mb-1.5 block text-[12px] text-stone-500">Комментарий к ревизии</span>
-                <textarea
-                  rows={3}
-                  value={publishComment}
-                  onChange={(e) => setPublishComment(e.target.value)}
-                  className="w-full resize-none rounded-[2px] border border-stone-300 bg-white px-3 py-2 text-[13px] text-ink focus:border-stone-900 focus:outline-none"
-                />
-              </label>
+            {(() => {
+              const invalidZones = floors.flatMap(f => f.zones).filter(z => polygonArea(z.polygon) <= 0 || hasPolygonSelfIntersection(z.polygon));
+              const duplicateZones = floors.flatMap(f => f.zones).filter(z => {
+                const seen = new Set<string>();
+                return z.tables.some(t => {
+                  const key = t.number.trim().toLowerCase();
+                  if (seen.has(key)) return true;
+                  seen.add(key);
+                  return false;
+                });
+              });
+              const hasBlockers = invalidZones.length > 0 || duplicateZones.length > 0;
+              return (
+                <>
+                  <div className="space-y-4 px-6 py-5">
+                    <label className="block">
+                      <span className="mb-1.5 block text-[12px] text-stone-500">Комментарий к ревизии</span>
+                      <textarea
+                        rows={3}
+                        value={publishComment}
+                        onChange={(e) => setPublishComment(e.target.value)}
+                        className="w-full resize-none rounded-[2px] border border-stone-300 bg-white px-3 py-2 text-[13px] text-ink focus:border-stone-900 focus:outline-none"
+                      />
+                    </label>
 
-              <ul className="space-y-1.5 border-l-2 border-amber-600 bg-amber-50 px-3 py-2.5 text-[12px] text-amber-900">
-                <li>пересечений геометрии не найдено</li>
-                <li>столы с активными бронями сохранены</li>
-                <li>снимок схемы фиксируется как ревизия</li>
-              </ul>
-            </div>
+                    <ul className="space-y-1.5 border-l-2 border-amber-600 bg-amber-50 px-3 py-2.5 text-[12px] text-amber-900">
+                      <li>
+                        {invalidZones.length === 0
+                          ? 'пересечений геометрии полигонов не найдено'
+                          : `ошибки геометрии полигонов: ${invalidZones.map(z => z.name).join(', ')}`}
+                      </li>
+                      <li>
+                        {duplicateZones.length === 0
+                          ? 'номера столов внутри каждой зоны уникальны'
+                          : `повторяющиеся номера столов в зонах: ${duplicateZones.map(z => z.name).join(', ')}`}
+                      </li>
+                      <li>столы с активными бронями проверяются сервером при публикации</li>
+                      <li>снимок схемы фиксируется как ревизия</li>
+                    </ul>
+                  </div>
 
-            <div className="flex gap-2 border-t border-stone-200 px-6 py-4">
-              <button type="button" onClick={() => setIsPublishOpen(false)} className="flex-1 rounded-[2px] border border-stone-300 px-4 py-2.5 text-[13px] text-stone-700 transition-colors hover:bg-stone-100">
-                Отмена
-              </button>
-              <button type="button" disabled={pending || locked} onClick={() => void save('publish')} className="flex-1 rounded-[2px] bg-stone-900 px-4 py-2.5 text-[13px] font-medium text-stone-50 transition-colors hover:bg-black">
-                Опубликовать
-              </button>
-            </div>
+                  <div className="flex gap-2 border-t border-stone-200 px-6 py-4">
+                    <button type="button" onClick={() => setIsPublishOpen(false)} className="flex-1 rounded-[2px] border border-stone-300 px-4 py-2.5 text-[13px] text-stone-700 transition-colors hover:bg-stone-100">
+                      Отмена
+                    </button>
+                    <button type="button" disabled={pending || locked || hasBlockers} onClick={() => void save('publish')} className="flex-1 rounded-[2px] bg-stone-900 px-4 py-2.5 text-[13px] font-medium text-stone-50 transition-colors hover:bg-black disabled:opacity-45">
+                      Опубликовать
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}

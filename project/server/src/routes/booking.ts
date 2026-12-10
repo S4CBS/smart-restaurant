@@ -169,7 +169,20 @@ booking.post('/reservations', requireAuth, requireRole('guest', 'manager', 'admi
   });
   if (createdNow) {
     bookingChanged();
-    if (!manual) void sendBookingEmail(item.user.email, item.table.number, item.startTime).catch(() => console.error('[mail] Ошибка отправки подтверждения'));
+    if (!manual) {
+      void sendBookingEmail(item.user.email, item.table.number, item.startTime).catch((err) => {
+        console.error('[mail] Ошибка отправки подтверждения', err);
+        void prisma.auditLog.create({
+          data: {
+            userId: actor.id,
+            action: 'BOOKING_EMAIL_FAILED',
+            entityType: 'reservation',
+            entityId: item.id,
+            payload: { error: err instanceof Error ? err.message : 'SMTP error' },
+          },
+        }).catch(() => undefined);
+      });
+    }
   }
   res.status(createdNow ? 201 : 200).json(present(item, manual));
 }));

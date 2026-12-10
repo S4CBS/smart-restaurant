@@ -11,6 +11,7 @@ const auditLabel: Record<string, string> = {
   PUBLISH_LAYOUT: 'Публикация планировки', UPDATE_USER: 'Изменение прав пользователя', CREATE_RESERVATION: 'Новая бронь',
   MOVE_RESERVATION: 'Перенос брони', RESERVATION_CANCELLED: 'Отмена брони', RESERVATION_NO_SHOW: 'Неявка',
   RESERVATION_SEATED: 'Посадка гостей', RESERVATION_COMPLETED: 'Визит завершён',
+  BOOKING_EMAIL_FAILED: 'Ошибка отправки письма', TAKEOVER_LAYOUT_LOCK: 'Перехват блокировки схемы',
 };
 
 export function AdminView() {
@@ -50,7 +51,7 @@ export function AdminView() {
       </div>}
       {error && <p role="alert" className="error-box">{error}</p>}
       {view === 'users' ? accounts.map(account => <article className="reservation-row" key={account.id}>
-        <div><strong>{account.name}</strong><p>{account.email} · Неявок: {account._count.reservations}</p></div>
+        <div><strong>{account.name}</strong><p>{account.email} · Неявок: {account._count.reservations}{account._count.reservations >= 3 ? ' (порог ≥ 3)' : ''}</p></div>
         <select aria-label={'Роль: ' + account.email} value={account.role} disabled={account.id === user?.id || Boolean(busy)}
           onChange={event => void update(account, { role: event.target.value as Role })}>
           {Object.entries(roles).map(([role, label]) => <option key={role} value={role}>{label}</option>)}

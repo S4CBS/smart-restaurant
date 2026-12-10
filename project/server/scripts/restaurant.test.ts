@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 
 import test from 'node:test';
 import { io, type Socket } from 'socket.io-client';
+import { handleError } from '../src/http';
 import { overlaps } from '../src/routes/booking';
 import { guestMayCancel, mayMarkNoShow } from '../../shared/visit-rules';
 import type { MockFloor } from '../../shared/floor-plan';
@@ -218,4 +219,49 @@ test('role changes apply to existing access tokens and blocking revokes sessions
   expectStatus(await request(path, 'PATCH', { isBlocked: true }, admin), 200);
   expectStatus(await request('/auth/me', 'GET', undefined, created.data.accessToken), 401);
   expectStatus(await request('/auth/login', 'POST', { email, password }), 403);
+});
+
+test('layout validation rejects self-intersecting polygons and duplicate table numbers; admin can take over lock', async () => {
+  const constructor = await account('constructor');
+  const admin = await account('admin');
+  const draft = (await request('/v1/layout/draft', 'GET', undefined, constructor)).data;
+
+  const selfIntersecting: MockFloor[] = structuredClone(draft.floors);
+  selfIntersecting[0].zones[0].polygon = [
+    { x: 0, y: 0 },
+    { x: 100, y: 100 },
+    { x: 100, y: 0 },
+    { x: 0, y: 100 },
+  ];
+  expectStatus(await request('/v1/layout/validate', 'POST', selfIntersecting, constructor), 422);
+
+  const duplicateTable: MockFloor[] = structuredClone(draft.floors);
+  const firstZone = duplicateTable[0].zones.find(z => z.tables.length >= 2);
+  if (firstZone) {
+    firstZone.tables[1].number = firstZone.tables[0].number;
+    expectStatus(await request('/v1/layout/validate', 'POST', duplicateTable, constructor), 422);
+  }
+
+  expectStatus(await request('/v1/layout/lock', 'PUT', undefined, constructor), 200);
+  try {
+    expectStatus(await request('/v1/layout/lock/takeover', 'POST', undefined, constructor), 403);
+    expectStatus(await request('/v1/layout/lock/takeover', 'POST', undefined, admin), 200);
+  } finally {
+    await request('/v1/layout/lock', 'DELETE', undefined, admin);
+    await request('/v1/layout/lock', 'DELETE', undefined, constructor);
+  }
+
+  // Test handleError maps 55P03 and P2028 to 409 LOCK_TIMEOUT
+  let capturedStatus = 0;
+  let capturedBody: { error?: string } = {};
+  const fakeRes = {
+    status(code: number) { capturedStatus = code; return this; },
+    json(body: { error?: string }) { capturedBody = body; return this; },
+  };
+  handleError(Object.assign(new Error('lock timeout'), { meta: { code: '55P03' } }), {} as never, fakeRes as never, (() => {}) as never);
+  assert.equal(capturedStatus, 409);
+  assert.equal(capturedBody.error, 'LOCK_TIMEOUT');
+  handleError(Object.assign(new Error('Transaction API error'), { code: 'P2028' }), {} as never, fakeRes as never, (() => {}) as never);
+  assert.equal(capturedStatus, 409);
+  assert.equal(capturedBody.error, 'LOCK_TIMEOUT');
 });

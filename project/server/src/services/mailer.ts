@@ -15,6 +15,9 @@ const getTransport = (): Transporter => {
         host: config.mail.host,
         port: config.mail.port,
         secure: config.mail.secure,
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 10_000,
         auth: { user: config.mail.user, pass: config.mail.pass },
       })
     : nodemailer.createTransport({ jsonTransport: true });
@@ -63,12 +66,15 @@ export async function sendCodeEmail(email: string, code: string, purpose: Purpos
 }
 
 export async function sendBookingEmail(email: string, table: string, startTime: Date) {
-  if (!smtpConfigured) return;
   const visit = startTime.toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' });
-  await getTransport().sendMail({
+  const info = await getTransport().sendMail({
     from: config.mail.from,
     to: email,
     subject: 'Бронирование подтверждено — Maison Lumière',
     text: 'Ждём вас ' + visit + ' по Москве. Номер стола: ' + table + '.',
   });
+  if (!smtpConfigured) {
+    console.info(`[mail:dev] ${email} · booking · стол ${table} · ${visit}`);
+  }
+  return info;
 }

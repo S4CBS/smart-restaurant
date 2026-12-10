@@ -5,6 +5,7 @@ import { prisma } from '../db';
 import { HttpError, inventory, route } from '../http';
 import { requireAuth, requireRole } from '../middleware/auth';
 import { bookingChanged, layoutChanged } from '../live';
+import { hasPolygonSelfIntersection, polygonArea } from '../../../shared/floor-plan';
 
 export const layout = Router();
 const editors = requireRole('constructor', 'admin');
@@ -22,7 +23,7 @@ const table = point.extend({ id, zoneId: id, number, seats: z.number().int().min
 });
 const zone = z.object({ id, floorId: id, name: label, type: z.enum(['main','veranda','vip','service','bar','banquet','entry']),
   color: z.string().regex(/^#[\da-f]{6}$/i), polygon: z.array(point).min(3).max(100), isActive: z.boolean(), isReservable: z.boolean(),
-  description: z.string().max(1000).optional(), photoUrl: z.string().url().regex(/^https?:\/\//i).max(500).optional(),
+  description: z.string().max(1000).optional(), photoUrl: z.literal('').or(z.string().url().regex(/^https?:\/\//i).max(500)).optional(),
   opacity: z.number().min(0).max(1).optional(),
   tables: z.array(table).max(150), decors: z.array(point.extend({ id: z.string().max(80), label: z.string().max(120), w: size, h: size,
     type: z.enum(['bar','door','pillar','stage','partition','sofa','bench','counter','stove','sink','fridge','wc','basin','plant','chair']), rotation: rotation.optional() })).max(150).optional(),
@@ -47,23 +48,37 @@ const geometry = z.array(z.object({ id, name: label, number: z.number().int().mi
       const zonePath = [i, 'zones', j];
       add(area.id, zonePath);
       if (area.floorId !== floor.id) ctx.addIssue({ code: 'custom', path: [...zonePath, 'floorId'], message: 'Неверный этаж зоны' });
+      if (polygonArea(area.polygon) <= 0) {
+        ctx.addIssue({ code: 'custom', path: [...zonePath, 'polygon'], message: 'Полигон зоны должен иметь ненулевую площадь' });
+      } else if (hasPolygonSelfIntersection(area.polygon)) {
+        ctx.addIssue({ code: 'custom', path: [...zonePath, 'polygon'], message: 'Полигон зоны не должен самопересекаться' });
+      }
+      const tableNumbers = new Set<string>();
       for (const [k, seat] of area.tables.entries()) {
         const tablePath = [...zonePath, 'tables', k];
         add(seat.id, tablePath);
         if (seat.zoneId !== area.id) ctx.addIssue({ code: 'custom', path: [...tablePath, 'zoneId'], message: 'Неверная зона стола' });
+        const normalizedNumber = seat.number.trim().toLowerCase();
+        if (tableNumbers.has(normalizedNumber)) {
+          ctx.addIssue({ code: 'custom', path: [...tablePath, 'number'], message: 'Повторяющийся номер стола в зоне' });
+        }
+        tableNumbers.add(normalizedNumber);
       }
     }
   }
 });
 type Geometry = z.infer<typeof geometry>;
-layout.post('/validate', requireAuth, editors, route(async (req, res) => {
-  const result = geometry.safeParse(req.body, { error: z.locales.ru().localeError });
+function parseGeometry(body: unknown): Geometry {
+  const result = geometry.safeParse(body, { error: z.locales.ru().localeError });
   if (!result.success) {
     const issue = result.error.issues[0];
     const path = issue.path.reduce<string>((name, part) => typeof part === 'number' ? name + '[' + part + ']' : name + '.' + String(part), 'floors');
     throw new HttpError(422, 'INVALID_LAYOUT', path + ' — ' + issue.message);
   }
-  res.json(result.data);
+  return result.data;
+}
+layout.post('/validate', requireAuth, editors, route(async (req, res) => {
+  res.json(parseGeometry(req.body));
 }));
 async function workspace(tx: Prisma.TransactionClient = prisma) {
   const state = await tx.layoutWorkspace.findUnique({ where: { id: 1 } });
@@ -81,7 +96,7 @@ function expectEditor(state: Awaited<ReturnType<typeof workspace>>, sessionId: s
 
 layout.get('/floors', route(async (_req, res) => {
   const state = await workspace();
-  const floors = geometry.parse(state.published).map(floor => ({
+  const floors = (state.published as Geometry).map(floor => ({
     ...floor, zones: floor.zones.filter(zone => zone.type !== 'service'),
   }));
   res.json(floors);
@@ -118,9 +133,21 @@ layout.delete('/lock', requireAuth, editors, route(async (req, res) => {
   res.status(204).end();
 }));
 
-const draftInput = z.object({ floors: geometry, version: z.number().int().positive() });
+layout.post('/lock/takeover', requireAuth, requireRole('admin'), route(async (req, res) => {
+  const sessionId = req.user!.sessionId;
+  await inventory(async tx => {
+    await workspace(tx);
+    await tx.layoutWorkspace.update({ where: { id: 1 }, data: { editorId: sessionId, editUntil: lease() } });
+    await tx.auditLog.create({ data: { userId: req.user!.id, action: 'TAKEOVER_LAYOUT_LOCK', entityType: 'layout', entityId: '1' } });
+  });
+  layoutChanged();
+  res.json({ ok: true });
+}));
+
+const draftInput = z.object({ floors: z.unknown(), version: z.number().int().positive() });
 layout.put('/draft', requireAuth, editors, route(async (req, res) => {
-  const input = draftInput.parse(req.body);
+  const raw = draftInput.parse(req.body);
+  const input = { floors: parseGeometry(raw.floors), version: raw.version };
   const updated = await inventory(async tx => {
     const state = await workspace(tx);
     expectEditor(state, req.user!.sessionId, input.version);
@@ -131,9 +158,14 @@ layout.put('/draft', requireAuth, editors, route(async (req, res) => {
 
 export async function publish(tx: Prisma.TransactionClient, floors: Geometry, authorId: string | null, revision: number, version: number, comment: string) {
   const seats = new Map(floors.flatMap(f => f.zones.flatMap(z => z.tables.map(t => [t.id, t] as const))));
+  const activeZones = new Set(floors.flatMap(floor => floor.zones.filter(zone =>
+    zone.isActive && zone.isReservable && !['entry', 'service'].includes(zone.type)).map(zone => zone.id)));
   const bookings = await tx.reservation.findMany({ where: { endTime: { gt: new Date() }, status: { in: ['confirmed', 'seated'] } },
     include: { table: { select: { seats: true } } } });
-  const conflicts = bookings.filter(r => (seats.get(r.tableId)?.seats ?? 0) < r.table.seats);
+  const conflicts = bookings.filter(r => {
+    const next = seats.get(r.tableId);
+    return !next || !next.isReservable || !activeZones.has(next.zoneId) || next.seats < r.table.seats;
+  });
   if (conflicts.length) throw new HttpError(409, 'LAYOUT_HAS_BOOKINGS',
     'Перенесите брони перед публикацией: ' + conflicts.map(r => r.id.slice(0, 8)).join(', '), conflicts.map(r => r.id));
   const pending = await tx.bookingHold.findMany({ where: { expiresAt: { gt: new Date() } } });
@@ -178,7 +210,8 @@ export async function publish(tx: Prisma.TransactionClient, floors: Geometry, au
 }
 
 layout.post('/publish', requireAuth, editors, route(async (req, res) => {
-  const input = draftInput.extend({ comment: z.string().trim().max(255).default('') }).parse(req.body);
+  const raw = draftInput.extend({ comment: z.string().trim().max(255).default('') }).parse(req.body);
+  const input = { floors: parseGeometry(raw.floors), version: raw.version, comment: raw.comment };
   const published = await inventory(async tx => {
     const state = await workspace(tx);
     expectEditor(state, req.user!.sessionId, input.version);

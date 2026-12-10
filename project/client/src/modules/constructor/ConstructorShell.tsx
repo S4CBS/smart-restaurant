@@ -1,5 +1,6 @@
 import { useEffect, useState, type MutableRefObject } from 'react';
 import { api } from '../../auth/api';
+import { useAuth } from '../../auth/AuthContext';
 import { FloorPlanSVG } from '../../components/FloorPlanSVG';
 import { errorMessage, useLiveEvents } from '../../restaurant';
 import { Editor } from './ConstructorView';
@@ -10,6 +11,7 @@ export interface Draft { floors: MockFloor[]; version: number; revision: number;
 export type LeaveEditor = MutableRefObject<(() => Promise<boolean>) | null>;
 
 export function ConstructorView({ leaveEditor }: { leaveEditor: LeaveEditor }) {
+  const { user } = useAuth();
   const { layout } = useLiveEvents();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [editing, setEditing] = useState(false);
@@ -54,12 +56,32 @@ export function ConstructorView({ leaveEditor }: { leaveEditor: LeaveEditor }) {
     } finally { setBusy(false); }
   }
 
+  async function takeover() {
+    if (busy) return;
+    leaveEditor.current = async () => false;
+    setBusy(true);
+    setError('');
+    try {
+      await api('/v1/layout/lock/takeover', { method: 'POST' });
+      setDraft(await api<Draft>('/v1/layout/draft'));
+      setEditing(true);
+    } catch (cause) {
+      setError(errorMessage(cause));
+      leaveEditor.current = null;
+    } finally { setBusy(false); }
+  }
+
   if (editing && draft) return <Editor draft={draft} leaveEditor={leaveEditor} onExit={() => setEditing(false)} />;
   const floor = draft?.floors.find(item => item.id === floorId) ?? draft?.floors[0];
   return <section className="staff-page">
     <header className="staff-heading">
       <div><h1>Конструктор зала</h1><p className="muted">{draft?.locked ? 'Другой сотрудник редактирует схему.' : 'Схема, этажи и ревизии планировки.'}</p></div>
-      <button className="button button-primary" disabled={busy || draft?.locked} onClick={() => void begin()}>Редактировать схему</button>
+      <div className="action-group">
+        <button className="button button-primary" disabled={busy || draft?.locked} onClick={() => void begin()}>Редактировать схему</button>
+        {draft?.locked && user?.role === 'admin' && (
+          <button className="button button-outline" disabled={busy} onClick={() => void takeover()}>Перехватить блокировку</button>
+        )}
+      </div>
     </header>
     {error && <p className="error-box" role="alert">{error} <button className="text-button" onClick={() => setReload(value => value + 1)}>Повторить</button></p>}
     {draft && floor && <div className="surface plan-card">
