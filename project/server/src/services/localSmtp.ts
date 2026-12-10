@@ -25,7 +25,7 @@ export interface LocalSmtpOptions {
 
 function decodeMimeWords(input: string): string {
   const unfolded = input.replace(/\r?\n([ \t]+)/g, '$1');
-  const collapsed = unfolded.replace(/(=\?[^?]+\?[BQ]\?[^?]*\?=)\s+(==?\?[^?]+\?[BQ]\?[^?]*\?=)/gi, '$1$2');
+  const collapsed = unfolded.replace(/(=\?[^?]+\?[BQ]\?[^?]*\?=)\s+(?==\?[^?]+\?[BQ]\?[^?]*\?=)/gi, '$1');
   return collapsed.replace(/=\?([^?]+)\?([BQ])\?([^?]*)\?=/gi, (_m, charset: string, enc: string, data: string) => {
     if (!data) return '';
     try {
