@@ -12,7 +12,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "smtp": "tsx scripts/local-smtp.ts",
     "test:smtp": "tsx --test scripts/smtp.test.ts",
-    "test": "tsx --test scripts/restaurant.test.ts scripts/smtp.test.ts"
+    "test": "tsx --test --test-concurrency=1 scripts/restaurant.test.ts scripts/smtp.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.2.1",
