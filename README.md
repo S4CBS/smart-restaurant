@@ -12,29 +12,20 @@
 ## 🛠 Технологический стек
 
 - **Frontend**: React, TypeScript, Vite, SVG-рендерер `<FloorPlanSVG>`, Socket.IO Client
-- **Backend**: Node.js, Express / NestJS, TypeScript, Socket.IO
+- **Backend**: Node.js, Express, TypeScript, Socket.IO
 - **База данных**: PostgreSQL, Prisma ORM
-- **Тестирование**: Vitest, Supertest
+- **Тестирование**: Node Test Runner, Playwright
 
-## 🚀 Быстрый старт (планируемый запуск)
+## 🚀 Быстрый старт
 
-```bash
-# Клонирование репозитория
-git clone https://github.com/S4CBS/smart-restaurant.git
-cd smart-restaurant
-
-# Установка зависимостей
-npm install
-
-# Запуск в режиме разработки
-npm run dev
-```
+[Запуск frontend и backend, миграции и автотесты](project/README.md) · [Итоговый дизайн в Figma](https://www.figma.com/design/Kt17LNRVi8elqWo0x8lAQj/Untitled?node-id=139-185) · [Снимки интерфейса](project/client/README.md) · [Карта изменений](memory.md)
 
 ## 📡 Ключевые модули и API
 
 - `/api/v1/auth/*` — регистрация, авторизация (JWT).
 - `/api/v1/layout/*` — получение схем этажей (публичный) и управление черновиками/ревизиями конструктора (`constructor`, `admin`).
 - `/api/v1/booking/*` — расчет свободных слотов, проверка коллизий и оформление броней.
+- `/api/v1/admin/*` и `/api/health` — управление пользователями, просмотр аудита (в т.ч. `BOOKING_EMAIL_FAILED`) и проверка состояния сервиса.
 - **WebSocket (Socket.IO)**: комнаты `layout:edit` (блокировка одновременного редактирования) и `booking:updates` (live-обновление статуса столов).
 
 ## 📂 Структура репозитория
@@ -51,7 +42,9 @@ npm run dev
 │   ├── Faust-hi/                # Рабочая папка Ивана Лучинина (QA/Backend)
 │   ├── saintssinner/            # Рабочая папка Софии Михайловой (UI/UX)
 │   └── cruddykot/               # Рабочая папка Ильи Назарова (Аналитик)
-├── Практики/                    # Материалы и бланки практических занятий (ПЗ №1, ПЗ №2, ПЗ №3, ПЗ №4)
+├── Практики/                    # Материалы и бланки практических занятий (ПЗ №1–№14 и схемы)
+├── ПЗ 15 и 16 — Smart Restaurant/ # Актуализированные материалы ПЗ №15–№16 (v1.1)
+├── Презентация_ПЗ14_Умный_ресторан.pptx # Итоговая презентация проекта к защите
 └── 2026-09-27-smart-restaurant-design.md                     # Техническое задание (ТЗ) и дизайн-документ
 ```
 
@@ -62,4 +55,3 @@ npm run dev
 - **Назаров Илья** (@kuradikotto, [@cruddykot](https://github.com/cruddykot)) — Системный аналитик
 - **Лучинин Иван** (@luchinin07, [@Faust-hi](https://github.com/Faust-hi)) — QA Engineer / Backend разработчик
 - **Михайлова София** (@V37VET, [@saintssinner](https://github.com/saintssinner)) — UI/UX Дизайнер
-

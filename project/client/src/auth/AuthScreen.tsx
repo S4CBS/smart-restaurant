@@ -5,16 +5,20 @@ import { useAuth } from './AuthContext';
 type Mode = 'login' | 'register' | 'reset';
 type Step = 'email' | 'code';
 
-const Mark: React.FC = () => (
-  <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true" className="text-amber-600">
-    <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" strokeWidth="1.1" />
-    <path d="M10.5 20.5c3-.4 4.8-2.4 5.5-7 0.9 4.7 2.7 6.6 5.5 7" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
+const Mark: React.FC<{ dark?: boolean }> = ({ dark }) => (
+  <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true" className={dark ? 'text-[#f2e2bb]' : 'text-[#a37f45]'}>
+    <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" strokeWidth="1.2" />
+    <path d="M10.5 20.5c3-.4 4.8-2.4 5.5-7 0.9 4.7 2.7 6.6 5.5 7" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
   </svg>
 );
 
 const field =
-  'w-full rounded-[2px] border border-stone-300 bg-white px-3 py-2.5 text-[13.5px] text-ink placeholder:text-stone-400 focus:border-stone-900 focus:outline-none';
-const label = 'mb-1.5 block text-[12px] text-stone-500';
+  'w-full rounded-[9px] border border-[#b8af9c] bg-white px-3 py-2.5 min-h-[44px] text-[16px] sm:text-[14px] text-ink placeholder:text-stone-500 focus:border-[#1d4233] focus-visible:outline-2 focus-visible:outline-[#a37f45] focus-visible:outline-offset-2 transition-colors';
+const label = 'mb-1.5 block text-[12.5px] font-semibold text-stone-600';
+const primaryBtn =
+  'w-full cursor-pointer rounded-[10px] bg-[#1d4233] px-4 py-2.5 min-h-[44px] text-[13.5px] font-semibold text-white transition-colors hover:bg-[#143125] disabled:opacity-50 disabled:cursor-not-allowed';
+const linkBtn =
+  'cursor-pointer py-1.5 text-[12.5px] text-stone-600 underline-offset-2 hover:text-ink hover:underline transition-colors';
 
 export const AuthScreen: React.FC = () => {
   const { login, requestRegister, verifyRegister, requestReset, resetPassword } = useAuth();
@@ -54,7 +58,7 @@ export const AuthScreen: React.FC = () => {
       await task();
     } catch (err) {
       if (err instanceof ApiError) setError(err.message);
-      else if (err instanceof TypeError) setError('Сервер недоступен. Запустите API: cd project/server && npm run dev');
+      else if (err instanceof TypeError) setError('Не удаётся связаться с сервером. Попробуйте ещё раз.');
       else setError('Что-то пошло не так. Попробуйте ещё раз.');
     } finally {
       setBusy(false);
@@ -118,33 +122,24 @@ export const AuthScreen: React.FC = () => {
     <div className="min-h-screen bg-paper text-ink">
       <div className="mx-auto grid min-h-screen max-w-wrap grid-cols-1 lg:grid-cols-[1.05fr_0.95fr]">
         {/* Левая колонка */}
-        <aside className="hidden flex-col justify-between border-r border-stone-200 bg-stone-50 px-12 py-10 lg:flex">
+        <aside className="auth-side hidden flex-col justify-between px-12 py-10 lg:flex" aria-label="О ресторане Maison Lumière">
           <div>
             <div className="flex items-center gap-3">
-              <Mark />
+              <Mark dark />
               <div>
-                <div className="font-serif text-[21px] leading-none">Maison Lumière</div>
-                <div className="mt-1.5 text-[11.5px] text-stone-500">ресторан на Патриарших · Малая Бронная, 4</div>
+                <div className="font-serif text-[21px] font-medium leading-none">Maison Lumière</div>
+                <div className="mt-1.5 text-[12px] text-[#e4eae0]">ресторан на Патриарших · Малая Бронная, 4</div>
               </div>
             </div>
 
-            <h1 className="mt-16 max-w-[15ch] font-serif text-[40px] leading-[1.12] text-ink">
-              Бронь, журнал зала и схема — в одном месте
+            <h1 className="mt-16 max-w-[15ch] font-serif text-[40px] leading-[1.12]">
+              Ваш стол в Maison Lumière
             </h1>
-            <p className="mt-5 max-w-[38ch] text-[13.5px] leading-relaxed text-stone-600">
-              Гостям — интерактивная схема и бронирование. Менеджеру — шахматка смены. Конструктору — планировка
-              зала с ревизиями.
-            </p>
-
-            <ul className="mt-10 space-y-3 text-[12.5px] text-stone-600">
-              <li>· вход по коду с почты, без лишних паролей при регистрации</li>
-              <li>· отдельные сессии для каждого устройства</li>
-              <li>· доступ по ролям: гость, менеджер, конструктор</li>
-            </ul>
+            <p className="mt-5 max-w-[38ch] text-[15px] leading-relaxed">Войдите, чтобы забронировать стол или посмотреть свои визиты.</p>
           </div>
 
-          <p className="text-[11.5px] text-stone-500">
-            © 2026 Maison Lumière · управление залом и бронированием
+          <p className="text-[12px] text-[#e4eae0]">
+            Малая Бронная, 4 · Москва
           </p>
         </aside>
 
@@ -154,26 +149,27 @@ export const AuthScreen: React.FC = () => {
             <div className="mb-8 flex items-center gap-3 lg:hidden">
               <Mark />
               <div>
-                <div className="font-serif text-[19px] leading-none">Maison Lumière</div>
-                <div className="mt-1 text-[11px] text-stone-500">бронирование и схема зала</div>
+                <h1 className="font-serif text-[20px] font-medium leading-none">Maison Lumière</h1>
+                <div className="mt-1 text-[12px] text-stone-600">бронирование и схема зала</div>
               </div>
             </div>
 
-            <div className="mb-6 flex gap-6 border-b border-stone-200">
+            <div className="mb-6 flex gap-6 border-b border-stone-200" role="group" aria-label="Режим входа">
               {(['login', 'register'] as Mode[]).map((m) => (
                 <button
                   key={m}
                   type="button"
+                  aria-pressed={mode === m}
                   onClick={() => switchMode(m)}
-                  className={`-mb-px border-b-2 pb-2 text-[13.5px] transition-colors ${
-                    mode === m ? 'border-amber-600 text-ink' : 'border-transparent text-stone-500 hover:text-ink'
+                  className={`-mb-px min-h-[40px] cursor-pointer border-b-2 pb-2 text-[14px] font-medium transition-colors ${
+                    mode === m ? 'border-[#1d4233] text-ink' : 'border-transparent text-stone-600 hover:text-ink'
                   }`}
                 >
                   {m === 'login' ? 'Вход' : 'Регистрация'}
                 </button>
               ))}
               {mode === 'reset' && (
-                <span className="-mb-px border-b-2 border-amber-600 pb-2 text-[13.5px] text-ink">Восстановление</span>
+                <span className="-mb-px border-b-2 border-[#1d4233] pb-2 text-[14px] font-medium text-ink">Восстановление</span>
               )}
             </div>
 
@@ -188,19 +184,15 @@ export const AuthScreen: React.FC = () => {
                   <input id="login-password" type="password" required autoComplete="current-password" className={field} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="w-full rounded-[2px] bg-stone-900 px-4 py-2.5 text-[13.5px] font-medium text-stone-50 transition-colors hover:bg-black disabled:opacity-50"
-                >
+                <button type="submit" disabled={busy} className={primaryBtn}>
                   {busy ? 'Входим…' : 'Войти'}
                 </button>
 
                 <div className="flex items-center justify-between text-[12px]">
-                  <button type="button" onClick={() => switchMode('reset')} className="text-stone-500 underline-offset-2 hover:text-ink hover:underline">
+                  <button type="button" onClick={() => switchMode('reset')} className={linkBtn}>
                     Забыли пароль?
                   </button>
-                  <button type="button" onClick={() => switchMode('register')} className="text-stone-500 underline-offset-2 hover:text-ink hover:underline">
+                  <button type="button" onClick={() => switchMode('register')} className={linkBtn}>
                     Создать аккаунт
                   </button>
                 </div>
@@ -217,10 +209,10 @@ export const AuthScreen: React.FC = () => {
                   <label className={label} htmlFor="reg-email">Почта</label>
                   <input id="reg-email" type="email" required autoComplete="email" className={field} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
                 </div>
-                <p className="text-[11.5px] leading-relaxed text-stone-500">
+                <p className="text-[12px] leading-relaxed text-stone-600">
                   Отправим шестизначный код. Аккаунт создаётся только после подтверждения почты.
                 </p>
-                <button type="submit" disabled={busy} className="w-full rounded-[2px] bg-stone-900 px-4 py-2.5 text-[13.5px] font-medium text-stone-50 transition-colors hover:bg-black disabled:opacity-50">
+                <button type="submit" disabled={busy} className={primaryBtn}>
                   {busy ? 'Отправляем код…' : 'Получить код'}
                 </button>
               </form>
@@ -253,10 +245,10 @@ export const AuthScreen: React.FC = () => {
                   <label className={label} htmlFor="reg-confirm">Повторите пароль</label>
                   <input id="reg-confirm" type="password" required autoComplete="new-password" className={field} value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="••••••••" />
                 </div>
-                <button type="submit" disabled={busy || !passwordValid} className="w-full rounded-[2px] bg-stone-900 px-4 py-2.5 text-[13.5px] font-medium text-stone-50 transition-colors hover:bg-black disabled:opacity-50">
+                <button type="submit" disabled={busy || !passwordValid} className={primaryBtn}>
                   {busy ? 'Создаём аккаунт…' : 'Подтвердить и создать'}
                 </button>
-                <button type="button" onClick={() => { setStep('email'); resetMessages(); }} className="w-full text-[12px] text-stone-500 underline-offset-2 hover:text-ink hover:underline">
+                <button type="button" onClick={() => { setStep('email'); resetMessages(); }} className={`w-full ${linkBtn}`}>
                   Изменить почту
                 </button>
               </form>
@@ -268,13 +260,13 @@ export const AuthScreen: React.FC = () => {
                   <label className={label} htmlFor="reset-email">Почта аккаунта</label>
                   <input id="reset-email" type="email" required autoComplete="email" className={field} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
                 </div>
-                <p className="text-[11.5px] leading-relaxed text-stone-500">
+                <p className="text-[12px] leading-relaxed text-stone-600">
                   Пришлём код, если аккаунт с такой почтой существует.
                 </p>
-                <button type="submit" disabled={busy} className="w-full rounded-[2px] bg-stone-900 px-4 py-2.5 text-[13.5px] font-medium text-stone-50 transition-colors hover:bg-black disabled:opacity-50">
+                <button type="submit" disabled={busy} className={primaryBtn}>
                   {busy ? 'Отправляем…' : 'Получить код'}
                 </button>
-                <button type="button" onClick={() => switchMode('login')} className="w-full text-[12px] text-stone-500 underline-offset-2 hover:text-ink hover:underline">
+                <button type="button" onClick={() => switchMode('login')} className={`w-full ${linkBtn}`}>
                   Вернуться ко входу
                 </button>
               </form>
@@ -304,24 +296,24 @@ export const AuthScreen: React.FC = () => {
                   <label className={label} htmlFor="reset-confirm">Повторите пароль</label>
                   <input id="reset-confirm" type="password" required autoComplete="new-password" className={field} value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="••••••••" />
                 </div>
-                <button type="submit" disabled={busy || !passwordValid} className="w-full rounded-[2px] bg-stone-900 px-4 py-2.5 text-[13.5px] font-medium text-stone-50 transition-colors hover:bg-black disabled:opacity-50">
+                <button type="submit" disabled={busy || !passwordValid} className={primaryBtn}>
                   {busy ? 'Сохраняем…' : 'Сменить пароль'}
                 </button>
-                <button type="button" onClick={() => { setStep('email'); resetMessages(); }} className="w-full text-[12px] text-stone-500 underline-offset-2 hover:text-ink hover:underline">
+                <button type="button" onClick={() => { setStep('email'); resetMessages(); }} className={`w-full ${linkBtn}`}>
                   Отправить код заново
                 </button>
               </form>
             )}
 
-            {info && <div className="mt-4 border-l-2 border-emerald-700 bg-emerald-50 px-3 py-2 text-[12px] leading-relaxed text-emerald-900">{info}</div>}
+            {info && <div role="status" className="mt-4 border-l-2 border-emerald-700 bg-emerald-50 px-3 py-2 text-[12px] leading-relaxed text-emerald-900">{info}</div>}
             {devCode && (
               <div className="mt-2 border border-dashed border-amber-500 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">
                 Код для разработки: <b className="tracking-[0.2em]">{devCode}</b>
               </div>
             )}
-            {error && <div className="mt-4 border-l-2 border-rose-700 bg-rose-50 px-3 py-2 text-[12px] leading-relaxed text-rose-900">{error}</div>}
+            {error && <div role="alert" className="mt-4 border-l-2 border-rose-700 bg-rose-50 px-3 py-2 text-[12px] leading-relaxed text-rose-900">{error}</div>}
 
-            <p className="mt-8 text-[11px] leading-relaxed text-stone-500">
+            <p className="mt-8 text-[12px] leading-relaxed text-stone-600">
               Продолжая, вы соглашаетесь с политикой обработки данных ресторана. Код действует 10 минут,
               после пяти неверных попыток его нужно запросить заново.
             </p>

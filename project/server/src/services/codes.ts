@@ -64,16 +64,20 @@ export async function verifyCode(email: string, purpose: Purpose, code: string) 
   );
 
   if (!valid) {
-    await prisma.verificationCode.update({ where: { id: record.id }, data: { attempts: { increment: 1 } } });
+    await prisma.verificationCode.updateMany({ where: { id: record.id, consumedAt: null, attempts: { lt: config.codeMaxAttempts } }, data: { attempts: { increment: 1 } } });
     const left = Math.max(0, config.codeMaxAttempts - record.attempts - 1);
     throw new CodeError('CODE_INVALID', `Неверный код. Осталось попыток: ${left}.`);
   }
 
-  await prisma.verificationCode.update({ where: { id: record.id }, data: { consumedAt: new Date() } });
+  const result = await prisma.verificationCode.updateMany({ where: { id: record.id, consumedAt: null, expiresAt: { gt: new Date() }, attempts: { lt: config.codeMaxAttempts } }, data: { consumedAt: new Date() } });
+  if (!result.count) throw new CodeError('CODE_NOT_FOUND', 'Код недоступен. Запросите новый.');
   return record;
 }
 
 export async function cleanupCodes() {
+  for (const [email, timestamps] of issued) {
+    if (timestamps.every(timestamp => Date.now() - timestamp >= 600_000)) issued.delete(email);
+  }
   await prisma.verificationCode.deleteMany({ where: { expiresAt: { lt: new Date(Date.now() - 24 * 60 * 60 * 1000) } } });
 }
 
