@@ -1,0 +1,1282 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="РЎРѕР»СЊ Рё РїРµРїРµР» вЂ” Р±СЂРѕРЅРёСЂРѕРІР°РЅРёРµ СЃС‚РѕР»РѕРІ РїРѕ РёРЅС‚РµСЂР°РєС‚РёРІРЅРѕР№ СЃС…РµРјРµ Р·Р°Р»Р°, РїР°РЅРµР»СЊ РјРµРЅРµРґР¶РµСЂР° Рё 2D-РєРѕРЅСЃС‚СЂСѓРєС‚РѕСЂ РїР»Р°РЅРёСЂРѕРІРєРё.">
+<meta name="theme-color" content="#17322B">
+<title>РЎРѕР»СЊ Рё РїРµРїРµР» вЂ” Р±СЂРѕРЅРёСЂРѕРІР°РЅРёРµ СЃС‚РѕР»РѕРІ Рё СЃС…РµРјС‹ Р·Р°Р»Р°</title>
+<style>
+  /* ---------------------------------------------------------------- base */
+  :root{
+    --forest:#17322B;
+    --forest-deep:#102520;
+    --forest-line:#2A4A40;
+    --paper:#F7F2E8;
+    --paper-raise:#FBF7EF;
+    --paper-sink:#F1EADB;
+    --ink:#17130F;
+    --ink-soft:#3E372E;
+    --muted:#6B6255;
+    --line:#DBD1BF;
+    --line-strong:#C4B8A2;
+    --brass:#9C7B4C;
+    --brass-soft:#EBDFC8;
+    --wine:#5E2326;
+    --wine-soft:#F0E2DD;
+    --ok:#2E5A45;
+    --ok-soft:#DFEAE0;
+    --warn:#8A5A17;
+    --warn-soft:#F4E9D4;
+    --r:3px;
+    --rail:264px;
+    --t:140ms cubic-bezier(.2,.5,.3,1);
+    --serif:"Palatino Linotype","Iowan Old Style",Palatino,"Book Antiqua",Georgia,serif;
+    --sans:"Segoe UI Variable Text","Segoe UI",-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  html{height:100%}
+  body{
+    margin:0;height:100%;background:var(--paper);color:var(--ink);
+    font:14px/1.55 var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  }
+  h1,h2,h3,h4{margin:0;font-family:var(--serif);font-weight:400;letter-spacing:-.005em}
+  p{margin:0}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+  :focus-visible{outline:2px solid var(--brass);outline-offset:2px;border-radius:2px}
+  .num{font-variant-numeric:tabular-nums}
+
+  .shell{display:grid;grid-template-columns:var(--rail) minmax(0,1fr);height:100%}
+
+  /* ---------------------------------------------------------------- rail */
+  .rail{
+    background:var(--forest);color:#EDE6D8;padding:26px 22px 20px;
+    display:flex;flex-direction:column;gap:26px;position:relative;z-index:2;
+    border-right:1px solid var(--forest-deep);
+  }
+  .brand{display:flex;align-items:center;gap:11px;color:#F3ECDD;text-decoration:none}
+  .brand svg{flex:0 0 auto;color:var(--brass)}
+  .brand .word{font-family:var(--serif);font-size:17px;line-height:1.1;letter-spacing:.01em}
+  .brand .word i{display:block;font-style:normal;font-size:10.5px;letter-spacing:.16em;color:#9FB2A9;margin-top:3px}
+  .nav{display:flex;flex-direction:column;gap:2px}
+  .nav a{
+    display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+    padding:10px 12px;border-radius:2px;color:#D6DFD8;text-decoration:none;
+    font-size:13.5px;border:1px solid transparent;transition:background-color var(--t),color var(--t),border-color var(--t)
+  }
+  .nav a span{font-size:11px;color:#8FA79D;letter-spacing:.02em}
+  .nav a:hover{background:#1D3C33;color:#F6EFDF}
+  .nav a[aria-current="page"]{background:#E9E0CE;color:#1B2B25;font-weight:600;border-color:#E9E0CE}
+  .nav a[aria-current="page"] span{color:#5E6B58}
+  .rail-fact{margin-top:auto;display:flex;flex-direction:column;gap:14px}
+  .rail-fact dl{margin:0;display:grid;gap:9px;font-size:12px}
+  .rail-fact dt{color:#8FA79D;letter-spacing:.02em}
+  .rail-fact dd{margin:0;color:#EDE6D8}
+  .rail-user{display:flex;align-items:center;gap:10px;border-top:1px solid var(--forest-line);padding-top:14px}
+  .rail-user .ini{
+    width:32px;height:32px;border:1px solid var(--forest-line);border-radius:50%;
+    display:grid;place-items:center;font-size:11.5px;letter-spacing:.04em;color:#E9E0CE
+  }
+  .rail-user b{display:block;font-size:12.5px;font-weight:600;color:#EDE6D8}
+  .rail-user span{font-size:11px;color:#8FA79D}
+
+  /* --------------------------------------------------------------- stage */
+  .stage{display:flex;flex-direction:column;min-width:0;background:var(--paper)}
+  .bar{
+    display:flex;align-items:center;gap:18px;padding:16px 26px;
+    border-bottom:1px solid var(--line);background:var(--paper-raise);flex:0 0 auto
+  }
+  .bar h1{font-size:21px}
+  .bar .where{font-size:12px;color:var(--muted);margin-top:2px}
+  .bar-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+  .slot-read{
+    display:flex;align-items:baseline;gap:8px;padding:7px 12px;border:1px solid var(--line);
+    border-radius:var(--r);background:var(--paper);font-size:13px
+  }
+  .slot-read .k{font-size:11px;color:var(--muted)}
+  .workspace{flex:1 1 auto;min-height:0;display:grid;position:relative}
+
+  /* ------------------------------------------------------------ elements */
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;
+    border:1px solid var(--line-strong);border-radius:var(--r);padding:8px 14px;
+    font-size:13px;background:var(--paper-raise);color:var(--ink);
+    transition:background-color var(--t),border-color var(--t),color var(--t)
+  }
+  .btn:hover{background:var(--paper-sink);border-color:var(--muted)}
+  .btn.primary{background:var(--forest);border-color:var(--forest);color:#F3ECDD;font-weight:600}
+  .btn.primary:hover{background:var(--forest-deep);border-color:var(--forest-deep)}
+  .btn.quiet{background:transparent;border-color:transparent;color:var(--ink-soft);padding:6px 8px}
+  .btn.quiet:hover{background:var(--paper-sink)}
+  .btn.wine{color:var(--wine);border-color:#D3B7B2;background:transparent}
+  .btn.wine:hover{background:var(--wine-soft)}
+  .btn:disabled{opacity:.42;cursor:not-allowed;background:transparent}
+  .btn.sm{padding:5px 10px;font-size:12px}
+  .iconbtn{
+    width:30px;height:30px;display:grid;place-items:center;border:1px solid var(--line);
+    border-radius:var(--r);background:var(--paper-raise);font-size:15px;line-height:1;
+    transition:background-color var(--t),border-color var(--t)
+  }
+  .iconbtn:hover{background:var(--paper-sink);border-color:var(--line-strong)}
+
+  .field{display:flex;flex-direction:column;gap:6px}
+  .field > .lbl{font-size:11px;letter-spacing:.06em;color:var(--muted)}
+  input[type=date],input[type=time],input[type=number],input[type=text],select{
+    width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r);
+    background:var(--paper-raise);color:var(--ink);font:inherit;font-size:13px
+  }
+  input:hover,select:hover{border-color:var(--line-strong)}
+  input[type=range]{width:100%;accent-color:var(--forest)}
+  .stack{display:flex;flex-direction:column;gap:12px}
+  .row{display:flex;align-items:center;gap:8px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .muted{color:var(--muted)}
+  .small{font-size:12px}
+  .rule{height:1px;background:var(--line);border:0;margin:0}
+
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--paper-raise)}
+  .seg button{
+    padding:6px 12px;font-size:12.5px;color:var(--muted);
+    transition:background-color var(--t),color var(--t)
+  }
+  .seg button + button{border-left:1px solid var(--line)}
+  .seg button[aria-pressed="true"]{background:var(--forest);color:#F3ECDD;font-weight:600}
+
+  .chip{
+    border:1px solid var(--line);border-radius:2px;padding:5px 10px;font-size:12px;
+    background:var(--paper-raise);color:var(--ink-soft);
+    transition:background-color var(--t),border-color var(--t),color var(--t)
+  }
+  .chip:hover{border-color:var(--line-strong);background:var(--paper-sink)}
+  .chip[aria-pressed="true"]{background:var(--brass-soft);border-color:var(--brass);color:#3B2E1C;font-weight:600}
+
+  /* --------------------------------------------------------------- guest */
+  .guest-body{grid-template-columns:322px minmax(0,1fr)}
+
+  .filters{
+    border-right:1px solid var(--line);background:var(--paper-raise);
+    padding:22px;overflow:auto;display:flex;flex-direction:column;gap:22px
+  }
+  .block-title{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:12px}
+  .block-title h2{font-size:16px}
+  .block-title .aside{font-size:11.5px;color:var(--muted)}
+  .choice{display:flex;flex-wrap:wrap;gap:6px}
+
+  .legend{display:grid;gap:9px;font-size:12.5px;color:var(--ink-soft)}
+  .legend .li{display:flex;align-items:center;gap:10px}
+  .legend .sw{width:18px;height:18px;flex:0 0 auto;border-radius:2px;border:1px solid var(--line-strong)}
+  .sw.free{background:var(--ok-soft);border-color:var(--ok)}
+  .sw.wrong{background:var(--paper-sink);border-style:dashed}
+  .sw.busy{background:var(--wine);border-color:#4A1B1D}
+  .sw.blocked{background:repeating-linear-gradient(45deg,#EDE6D8 0 4px,#FFFFFF 4px 8px);border-style:dashed}
+
+  .plan-area{padding:22px 26px 26px;overflow:auto;display:flex;flex-direction:column;gap:14px;min-width:0}
+  .sheet{
+    background:var(--paper-raise);border:1px solid var(--line);border-radius:var(--r);
+    display:flex;flex-direction:column;min-height:0;flex:1 1 auto
+  }
+  .sheet-head{
+    display:flex;align-items:baseline;gap:14px;padding:16px 20px 12px;border-bottom:1px solid var(--line)
+  }
+  .sheet-head h2{font-size:17px}
+  .sheet-head .sub{font-size:11.5px;color:var(--muted)}
+  .sheet-head .right{margin-left:auto;display:flex;gap:6px;align-items:center}
+  .sheet canvas,.sheet svg{display:block}
+
+  svg.plan{width:100%;height:auto;background:
+    linear-gradient(var(--paper-raise),var(--paper-raise)) padding-box,
+    var(--paper-raise);touch-action:none}
+  .grid-line{stroke:#EEE7D9;stroke-width:1}
+  .zone-fill{stroke:#D3C8B4;stroke-width:1;stroke-dasharray:5 3}
+  .zone-name{font-family:var(--serif);font-size:13px;fill:#6E6558;letter-spacing:.04em;text-anchor:middle;pointer-events:none}
+  .zone-note{font-family:var(--sans);font-size:10px;fill:#8C8272;text-anchor:middle;pointer-events:none}
+
+  .tbl{cursor:pointer}
+  .tbl .body,.tbl .body *{transition:fill var(--t),stroke var(--t),stroke-width var(--t)}
+  .tbl .fill{stroke-width:1.5}
+  .tbl .num{font-family:var(--serif);font-size:13px;text-anchor:middle;pointer-events:none}
+  .tbl .seats{font-size:9px;letter-spacing:.03em;text-anchor:middle;pointer-events:none}
+  .tbl.free .fill{fill:var(--ok-soft);stroke:var(--ok)}
+  .tbl.free .num{fill:#1F4133}
+  .tbl.free .seats{fill:#3F6555}
+  .tbl.wrong .fill{fill:var(--paper-sink);stroke:#B4A98F;stroke-dasharray:4 3}
+  .tbl.wrong .num{fill:#6B6255}
+  .tbl.wrong .seats{fill:#8A8071}
+  .tbl.busy .fill{fill:var(--wine);stroke:#48191C}
+  .tbl.busy .num{fill:#F5E9DA}
+  .tbl.busy .seats{fill:#D8BDB4}
+  .tbl.blocked .fill{fill:#EDE7DA;stroke:#A99D89;stroke-dasharray:4 3}
+  .tbl.blocked .num{fill:#7A7161}
+  .tbl.blocked .seats{fill:#8C8272}
+  .tbl:hover .fill{stroke-width:2.5}
+  .tbl[aria-pressed="true"] .fill{stroke:var(--ink);stroke-width:2.5}
+  .strike{stroke:#8C8272;stroke-width:1.5}
+  .tbl:focus-visible{outline:none}
+  .tbl:focus-visible .fill{stroke:var(--brass);stroke-width:3}
+
+  /* ------------------------------------------------------------- details */
+  .detail{
+    position:absolute;right:26px;bottom:26px;width:304px;background:var(--paper-raise);
+    border:1px solid var(--line-strong);border-radius:var(--r);padding:18px;z-index:6;
+    box-shadow:0 18px 40px -18px rgba(23,19,15,.35)
+  }
+  .detail h3{font-size:18px;margin-bottom:2px}
+  .detail .sub{font-size:11.5px;color:var(--muted)}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;margin:14px 0;font-size:12.5px}
+  .kv dt{color:var(--muted)}
+  .kv dd{margin:0;text-align:right}
+  .status{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;padding:3px 9px;border:1px solid var(--line);border-radius:2px}
+  .status.free{background:var(--ok-soft);border-color:#B9D2C0;color:#1F4133}
+  .status.busy{background:var(--wine-soft);border-color:#D9BDB6;color:var(--wine)}
+  .status.warn{background:var(--warn-soft);border-color:#E0CDA9;color:var(--warn)}
+
+  .toast{
+    position:fixed;left:50%;bottom:26px;transform:translateX(-50%);
+    background:var(--forest);color:#F3ECDD;padding:10px 18px;border-radius:2px;
+    font-size:13px;opacity:0;pointer-events:none;transition:opacity var(--t);
+    box-shadow:0 14px 34px -16px rgba(16,37,32,.6);z-index:60;max-width:min(90vw,560px)
+  }
+  .toast.show{opacity:1}
+
+  .empty{padding:22px 10px;text-align:center;color:var(--muted);font-size:12.5px;border:1px dashed var(--line);border-radius:2px}
+
+  /* ------------------------------------------------------------- manager */
+  .manager-body{grid-template-rows:auto minmax(0,1fr)}
+  .toolbar{
+    display:flex;align-items:center;gap:14px;padding:14px 26px;border-bottom:1px solid var(--line);
+    background:var(--paper-raise);flex-wrap:wrap
+  }
+  .toolbar .grow{flex:1 1 auto}
+  .daynav{display:flex;align-items:center;gap:4px}
+  .stats{display:flex;gap:22px;padding:12px 26px;border-bottom:1px solid var(--line);background:var(--paper)}
+  .stat{display:flex;flex-direction:column;gap:1px}
+  .stat b{font-family:var(--serif);font-size:19px;font-weight:400;line-height:1.2}
+  .stat span{font-size:11px;letter-spacing:.05em;color:var(--muted)}
+  .stat.alert b{color:var(--wine)}
+
+  .board-scroll{overflow:auto;padding:0 26px 26px;min-width:0}
+  .board{
+    border:1px solid var(--line);background:var(--paper-raise);border-radius:var(--r);
+    margin-top:18px;min-width:980px
+  }
+  .board-top{display:flex;position:sticky;top:0;z-index:3;background:var(--paper-raise);border-bottom:1px solid var(--line-strong)}
+  .board-top .lab{flex:0 0 210px;padding:10px 16px;font-size:11px;letter-spacing:.06em;color:var(--muted);border-right:1px solid var(--line)}
+  .hh{flex:1 1 0;min-width:44px;text-align:center;font-size:10.5px;color:var(--muted);padding:10px 0;border-left:1px solid #F0EADC;font-variant-numeric:tabular-nums}
+  .brow{display:flex;border-bottom:1px solid #F0EADC;min-height:44px}
+  .brow:last-child{border-bottom:0}
+  .brow:hover{background:#FCF9F2}
+  .rlab{flex:0 0 210px;padding:7px 16px;display:flex;flex-direction:column;justify-content:center;border-right:1px solid #F0EADC}
+  .rlab b{font-size:12.5px;font-weight:600}
+  .rlab span{font-size:10.5px;color:var(--muted)}
+  .track{
+    position:relative;flex:1 1 auto;
+    background-image:repeating-linear-gradient(to right,#F4EEE1 0 1px,transparent 1px var(--slotw,46px))
+  }
+  .res{
+    position:absolute;top:6px;height:31px;line-height:29px;border-radius:2px;padding:0 8px;
+    font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;
+    background:var(--ok-soft);border:1px solid #B9D2C0;color:#1F4133;
+    transition:background-color var(--t),border-color var(--t)
+  }
+  .res:hover{border-color:var(--ok)}
+  .res[data-status="seated"]{background:var(--brass-soft);border-color:#D6C4A3;color:#4A3A22}
+  .res[data-status="cancelled"]{background:transparent;border-color:var(--line);color:#8C8272;text-decoration:line-through}
+  .res[data-status="no_show"]{background:var(--wine-soft);border-color:#D9BDB6;color:var(--wine)}
+  .res.late{background:var(--warn-soft);border-color:#DCC49B;color:#6B4512;box-shadow:inset 3px 0 0 var(--warn)}
+  .res .flag{font-weight:700;margin-right:5px}
+  .now-line{position:absolute;top:0;bottom:0;width:1px;background:var(--wine);opacity:.5;pointer-events:none}
+  .board-note{padding:11px 16px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+
+  .sheet-panel{
+    position:absolute;top:0;right:0;bottom:0;width:340px;background:var(--paper-raise);
+    border-left:1px solid var(--line-strong);z-index:7;display:flex;flex-direction:column;
+    box-shadow:-20px 0 40px -30px rgba(23,19,15,.5)
+  }
+  .panel-head{display:flex;align-items:flex-start;gap:10px;padding:18px 20px 14px;border-bottom:1px solid var(--line)}
+  .panel-head h3{font-size:17px}
+  .panel-head .sub{font-size:11.5px;color:var(--muted)}
+  .panel-head button{margin-left:auto}
+  .panel-body{padding:18px 20px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+
+  /* --------------------------------------------------------- constructor */
+  .ctor-body{grid-template-columns:minmax(0,1fr) 340px}
+  .ctor-plan{padding:22px 26px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+  .props{
+    border-left:1px solid var(--line);background:var(--paper-raise);padding:22px;
+    overflow:auto;display:flex;flex-direction:column;gap:22px
+  }
+  .rev{border-bottom:1px solid var(--line);padding:10px 0;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .rev:last-child{border-bottom:0}
+  .rev b{font-size:12.5px;display:block;font-weight:600}
+  .rev span{font-size:11px;color:var(--muted)}
+  .check{display:flex;gap:9px;align-items:center;font-size:12.5px;color:var(--ink-soft);cursor:pointer}
+  .check input{accent-color:var(--forest);width:15px;height:15px}
+
+  .hint{font-size:11.5px;color:var(--muted)}
+  .callout{
+    border:1px solid var(--line);border-left:3px solid var(--brass);background:var(--paper);
+    padding:10px 12px;font-size:12px;color:var(--ink-soft)
+  }
+
+  @media (max-width:1180px){
+    :root{--rail:224px}
+    .guest-body{grid-template-columns:284px minmax(0,1fr)}
+    .ctor-body{grid-template-columns:minmax(0,1fr) 300px}
+  }
+  @media (max-width:900px){
+    .shell{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+    .rail{flex-direction:row;align-items:center;gap:16px;padding:12px 16px;overflow:auto}
+    .rail-fact,.rail-user{display:none}
+    .nav{flex-direction:row;margin-left:auto}
+    .nav a span{display:none}
+    .guest-body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+    .filters{border-right:0;border-bottom:1px solid var(--line);max-height:44vh}
+    .ctor-body{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
+    .props{border-left:0;border-top:1px solid var(--line);max-height:46vh}
+    .sheet-panel{width:min(340px,100%)}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition-duration:1ms !important;animation-duration:1ms !important}
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <a class="brand" href="#guest" aria-label="РЎРѕР»СЊ Рё РїРµРїРµР» вЂ” РЅР° РіР»Р°РІРЅСѓСЋ">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+        <circle cx="15" cy="15" r="13.2" fill="none" stroke="currentColor" stroke-width="1.1"/>
+        <path d="M9 19c2.6-.4 4.2-2 5.9-6.6C16.7 16.9 18.4 18.5 21 19" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+      </svg>
+      <span class="word">РЎРѕР»СЊ Рё РїРµРїРµР»<i>РџРђРўР РРђР РЁРР• РџР РЈР”Р«</i></span>
+    </a>
+
+    <nav class="nav" aria-label="Р Р°Р·РґРµР»С‹">
+      <a href="#guest" data-route="guest">Р‘СЂРѕРЅРёСЂРѕРІР°РЅРёРµ <span>РіРѕСЃС‚СЋ</span></a>
+      <a href="#manager" data-route="manager">Р–СѓСЂРЅР°Р» Р·Р°Р»Р° <span>РјРµРЅРµРґР¶РµСЂСѓ</span></a>
+      <a href="#constructor" data-route="constructor">РЎС…РµРјР° Р·Р°Р»Р° <span>РєРѕРЅСЃС‚СЂСѓРєС‚РѕСЂСѓ</span></a>
+    </nav>
+
+    <div class="rail-fact">
+      <dl>
+        <dt>РЎРµРіРѕРґРЅСЏ</dt>
+        <dd id="rail-date" class="num">вЂ”</dd>
+        <dt>Р§Р°СЃС‹ СЂР°Р±РѕС‚С‹</dt>
+        <dd>12:00 вЂ” 23:00</dd>
+        <dt>РђРґСЂРµСЃ</dt>
+        <dd>РњР°Р»Р°СЏ Р‘СЂРѕРЅРЅР°СЏ, 4</dd>
+      </dl>
+    </div>
+
+    <div class="rail-user">
+      <span class="ini" aria-hidden="true">РђРџ</span>
+      <div>
+        <b>РђР»РµРєСЃРµР№ РџР°РЅРѕРІ</b>
+        <span>Р°РґРјРёРЅРёСЃС‚СЂР°С‚РѕСЂ СЃРјРµРЅС‹</span>
+      </div>
+    </div>
+  </aside>
+
+  <div class="stage" id="stage"></div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+
+/* ------------------------------------------------------------------ РґР°РЅРЅС‹Рµ */
+
+const BUFFER = 15;
+const OPEN_MIN = 12 * 60;
+const CLOSE_MIN = 23 * 60;
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const today = new Date();
+
+const FLOORS = [
+  {
+    id: "f1", name: "РџРµСЂРІС‹Р№ СЌС‚Р°Р¶",
+    zones: [
+      { id: "z-hall", name: "РћР±С‰РёР№ Р·Р°Р»", desc: "РЎРІРµС‚Р»С‹Р№ Р·Р°Р» СЃ РѕРєРЅР°РјРё РЅР° Р±СѓР»СЊРІР°СЂ", color: "#F2EBDD", reservable: true, active: true,
+        poly: "60,150 760,150 760,648 60,648" },
+      { id: "z-bar", name: "Р‘Р°СЂ", desc: "РЎС‚РѕР№РєР° РёР· С‚СЂР°РІРµСЂС‚РёРЅР° Рё РІС‹СЃРѕРєРёРµ СЃС‚РѕР»С‹", color: "#EFE6D6", reservable: true, active: true,
+        poly: "790,150 1140,150 1140,470 790,470" },
+      { id: "z-terrace", name: "РўРµСЂСЂР°СЃР°", desc: "РћС‚РєСЂС‹С‚Р° СЃ РјР°СЏ РїРѕ СЃРµРЅС‚СЏР±СЂСЊ", color: "#EDEEE2", reservable: true, active: true,
+        poly: "790,500 1140,500 1140,648 790,648" },
+      { id: "z-entry", name: "Р’С…РѕРґ Рё СЂРµСЃРµРїС€РЅ", desc: "РќР°РІРёРіР°С†РёРѕРЅРЅР°СЏ Р·РѕРЅР°", color: "#F1ECE1", reservable: false, active: true,
+        poly: "60,58 400,58 400,118 60,118" }
+    ],
+    tables: [
+      { id: "t1", num: "1", zoneId: "z-hall", shape: "round", x: 150, y: 228, w: 74, h: 74, rot: 0, seats: 2, reservable: true },
+      { id: "t2", num: "2", zoneId: "z-hall", shape: "round", x: 298, y: 228, w: 74, h: 74, rot: 0, seats: 2, reservable: true },
+      { id: "t3", num: "3", zoneId: "z-hall", shape: "square", x: 430, y: 214, w: 88, h: 88, rot: 0, seats: 4, reservable: true },
+      { id: "t4", num: "4", zoneId: "z-hall", shape: "square", x: 598, y: 214, w: 88, h: 88, rot: 0, seats: 4, reservable: true },
+      { id: "t5", num: "5", zoneId: "z-hall", shape: "rect", x: 130, y: 384, w: 152, h: 78, rot: 0, seats: 6, reservable: true },
+      { id: "t6", num: "6", zoneId: "z-hall", shape: "rect", x: 330, y: 384, w: 152, h: 78, rot: 0, seats: 6, reservable: true },
+      { id: "t7", num: "7", zoneId: "z-hall", shape: "round", x: 556, y: 392, w: 92, h: 92, rot: 0, seats: 4, reservable: true },
+      { id: "t8", num: "8", zoneId: "z-hall", shape: "rect", x: 176, y: 540, w: 166, h: 78, rot: 0, seats: 8, reservable: true },
+      { id: "t9", num: "9", zoneId: "z-bar", shape: "round", x: 850, y: 208, w: 66, h: 66, rot: 0, seats: 2, reservable: true },
+      { id: "t10", num: "10", zoneId: "z-bar", shape: "round", x: 978, y: 208, w: 66, h: 66, rot: 0, seats: 2, reservable: true },
+      { id: "t11", num: "11", zoneId: "z-bar", shape: "square", x: 868, y: 326, w: 80, h: 80, rot: 0, seats: 4, reservable: true },
+      { id: "t12", num: "12", zoneId: "z-terrace", shape: "round", x: 858, y: 540, w: 80, h: 80, rot: 0, seats: 4, reservable: true },
+      { id: "t13", num: "13", zoneId: "z-terrace", shape: "rect", x: 978, y: 534, w: 132, h: 76, rot: 0, seats: 6, reservable: false }
+    ]
+  },
+  {
+    id: "f2", name: "Р’С‚РѕСЂРѕР№ СЌС‚Р°Р¶",
+    zones: [
+      { id: "z-vip1", name: "РљР°Р±РёРЅРµС‚ В«РљР°РјРёРЅВ»", desc: "Р—Р°РєСЂС‹С‚С‹Р№ РєР°Р±РёРЅРµС‚ РЅР° С€РµСЃС‚СЊ РїРµСЂСЃРѕРЅ", color: "#F2E9DA", reservable: true, active: true,
+        poly: "60,150 540,150 540,440 60,440" },
+      { id: "z-vip2", name: "РљР°Р±РёРЅРµС‚ В«Р‘РёР±Р»РёРѕС‚РµРєР°В»", desc: "РўРёС…Р°СЏ РєРѕРјРЅР°С‚Р° СЃ РІРёРґРѕРј РЅР° РїСЂСѓРґС‹", color: "#EFE8DA", reservable: true, active: true,
+        poly: "570,150 1140,150 1140,440 570,440" },
+      { id: "z-banquet", name: "Р‘Р°РЅРєРµС‚РЅС‹Р№ Р·Р°Р»", desc: "Р‘РѕР»СЊС€РёРµ СЃС‚РѕР»С‹, Р±СЂРѕРЅСЊ С‡РµСЂРµР· РјРµРЅРµРґР¶РµСЂР°", color: "#EDEBE0", reservable: true, active: true,
+        poly: "60,480 1140,480 1140,648 60,648" }
+    ],
+    tables: [
+      { id: "t14", num: "14", zoneId: "z-vip1", shape: "rect", x: 150, y: 226, w: 152, h: 80, rot: 0, seats: 6, reservable: true },
+      { id: "t15", num: "15", zoneId: "z-vip1", shape: "round", x: 378, y: 218, w: 84, h: 84, rot: 0, seats: 4, reservable: true },
+      { id: "t16", num: "16", zoneId: "z-vip2", shape: "rect", x: 700, y: 226, w: 164, h: 82, rot: 0, seats: 6, reservable: true },
+      { id: "t17", num: "17", zoneId: "z-banquet", shape: "rect", x: 150, y: 534, w: 264, h: 96, rot: 0, seats: 12, reservable: true },
+      { id: "t18", num: "18", zoneId: "z-banquet", shape: "rect", x: 560, y: 534, w: 264, h: 96, rot: 0, seats: 12, reservable: true }
+    ]
+  }
+];
+
+let reservations = [
+  { id: "r1", tableId: "t3", date: iso(today), start: 19 * 60, end: 21 * 60, guests: 4, name: "РСЂРёРЅР° РЎРѕРєРѕР»РѕРІР°", phone: "+7 916 220-11-04", status: "confirmed", note: "РЈ РѕРєРЅР°" },
+  { id: "r2", tableId: "t5", date: iso(today), start: 19 * 60 + 30, end: 21 * 60 + 30, guests: 6, name: "РћРћРћ В«Р’РµСЂСЃС‚Р°В»", phone: "+7 495 118-22-70", status: "confirmed", note: "РЎС‡С‘С‚ РЅР° СЋСЂР»РёС†Рѕ" },
+  { id: "r3", tableId: "t7", date: iso(today), start: 20 * 60, end: 22 * 60, guests: 4, name: "Р”РјРёС‚СЂРёР№ РљРѕРІР°Р»С‘РІ", phone: "+7 903 441-09-12", status: "confirmed", note: "" },
+  { id: "r4", tableId: "t9", date: iso(today), start: 18 * 60 + 30, end: 20 * 60, guests: 2, name: "РџР°СЂР° Сѓ СЃС‚РѕР№РєРё", phone: "+7 926 777-31-05", status: "seated", note: "" },
+  { id: "r5", tableId: "t14", date: iso(today), start: 19 * 60, end: 22 * 60, guests: 6, name: "РЎРµРјСЊСЏ Р§РµСЂРєР°СЃРѕРІС‹С…", phone: "+7 985 100-44-19", status: "confirmed", note: "Р”РµС‚СЃРєРёР№ СЃС‚СѓР»СЊС‡РёРє" },
+  { id: "r6", tableId: "t17", date: iso(today), start: 18 * 60, end: 23 * 60, guests: 12, name: "Р‘Р°РЅРєРµС‚ В«Р РµС‚СЂРѕВ»", phone: "+7 499 220-90-90", status: "confirmed", note: "РџРѕРґС‚РІРµСЂР¶РґС‘РЅ РјРµРЅРµРґР¶РµСЂРѕРј" },
+  { id: "r7", tableId: "t1", date: iso(today), start: 13 * 60, end: 15 * 60, guests: 2, name: "РђРЅРЅР° РџРёСЂРѕРіРѕРІР°", phone: "+7 915 332-18-77", status: "completed", note: "" },
+  { id: "r8", tableId: "t12", date: iso(today), start: 20 * 60 + 30, end: 22 * 60 + 30, guests: 4, name: "РќРёРєРёС‚Р° РћСЂР»РѕРІ", phone: "+7 909 505-13-24", status: "confirmed", note: "" },
+  { id: "r9", tableId: "t4", date: iso(today), start: 12 * 60 + 30, end: 14 * 60, guests: 4, name: "РЎРµСЂРіРµР№ РљРёРј", phone: "+7 962 811-70-03", status: "no_show", note: "" },
+  { id: "r10", tableId: "t6", date: iso(today), start: 13 * 60 + 30, end: 15 * 60 + 30, guests: 6, name: "РћР»СЊРіР° Р’РµС‚СЂРѕРІР°", phone: "+7 903 118-55-42", status: "confirmed", note: "РџСЂРѕСЃРёР»Рё С‚РёС…РёР№ СЃС‚РѕР»" }
+];
+
+const state = {
+  route: "guest",
+  floorId: "f1",
+  date: iso(today),
+  time: 19 * 60 + 30,
+  duration: 120,
+  guests: 2,
+  selectedTableId: null,
+  selectedReservationId: null,
+  zoom: 1,
+  pan: { x: 0, y: 0 },
+  revisions: [],
+  revisionSeq: 0,
+  managerFloor: "all",
+  managerStatus: "all",
+  panelOpen: false
+};
+
+/* --------------------------------------------------------------- helpers */
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const plural = (n, one, few, many) => {
+  const a = n % 10, b = n % 100;
+  return `${n} ${a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many}`;
+};
+const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+const hhmmToMin = (s) => { const [h, m] = s.split(":").map(Number); return h * 60 + m; };
+const floorById = (id) => FLOORS.find((f) => f.id === id);
+const zoneById = (f, id) => f.zones.find((z) => z.id === id);
+const tableById = (id) => {
+  for (const f of FLOORS) { const t = f.tables.find((x) => x.id === id); if (t) return { table: t, floor: f }; }
+  return null;
+};
+const fmtDate = (v) => new Date(`${v}T12:00:00`).toLocaleDateString("ru-RU", { day: "numeric", month: "long", weekday: "short" });
+const svgEl = (n, a = {}) => {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", n);
+  for (const [k, v] of Object.entries(a)) el.setAttribute(k, v);
+  return el;
+};
+function toast(msg) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove("show"), 2800);
+}
+
+/* ------------------------------------------------------------ РґРѕСЃС‚СѓРїРЅРѕСЃС‚СЊ */
+
+function conflict(tableId, date, start, end) {
+  return reservations.some((r) =>
+    r.tableId === tableId && r.date === date &&
+    (r.status === "confirmed" || r.status === "seated") &&
+    start < r.end + BUFFER && r.start < end + BUFFER
+  );
+}
+function tableState(table, floor, date, start, end, guests) {
+  const zone = zoneById(floor, table.zoneId);
+  if (!zone || !zone.active || !zone.reservable || !table.reservable) return "blocked";
+  if (conflict(table.id, date, start, end)) return "busy";
+  if (table.seats < guests) return "wrong";
+  return "free";
+}
+const statusWord = { free: "СЃРІРѕР±РѕРґРµРЅ", busy: "Р·Р°РЅСЏС‚", wrong: "РЅРµ РїРѕРґС…РѕРґРёС‚ РїРѕ СЂР°Р·РјРµСЂСѓ", blocked: "РЅРµ Р±СЂРѕРЅРёСЂСѓРµС‚СЃСЏ" };
+
+/* ----------------------------------------------------------------- РєР°СЂРєР°СЃ */
+
+function render() {
+  const stage = $("#stage");
+  $("#rail-date").textContent = fmtDate(iso(new Date()));
+  $$(".nav a").forEach((a) => {
+    if (a.dataset.route === state.route) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
+  stage.innerHTML = "";
+  if (state.route === "guest") renderGuest(stage);
+  else if (state.route === "manager") renderManager(stage);
+  else renderConstructor(stage);
+}
+
+function bar(title, where, right = "") {
+  return `<header class="bar">
+    <div><h1>${title}</h1><div class="where">${where}</div></div>
+    <div class="bar-right">${right}</div>
+  </header>`;
+}
+
+/* ------------------------------------------------------------------ РіРѕСЃС‚СЊ */
+
+function renderGuest(stage) {
+  const floor = floorById(state.floorId);
+  const start = state.time, end = start + state.duration;
+
+  stage.innerHTML = `
+    ${bar("Р‘СЂРѕРЅРёСЂРѕРІР°РЅРёРµ", "Р’С‹Р±РµСЂРёС‚Рµ Р·Р°Р», РІСЂРµРјСЏ Рё СЃС‚РѕР» вЂ” РїРѕРґС‚РІРµСЂР¶РґРµРЅРёРµ СЃСЂР°Р·Сѓ",
+      `<span class="slot-read"><span class="k">РЎР»РѕС‚</span><b class="num">${hhmm(start)} вЂ” ${hhmm(end)}</b></span>`)}
+    <div class="workspace guest-body">
+      <div class="filters">
+        <section>
+          <div class="block-title"><h2>Р’РёР·РёС‚</h2><span class="aside">${fmtDate(state.date)}</span></div>
+          <div class="stack">
+            <div class="grid2">
+              <label class="field"><span class="lbl">Р”Р°С‚Р°</span><input type="date" id="g-date" value="${state.date}"></label>
+              <label class="field"><span class="lbl">Р“РѕСЃС‚РµР№</span>
+                <select id="g-guests">${[1,2,3,4,5,6,8,10,12].map((n) =>
+                  `<option value="${n}" ${n === state.guests ? "selected" : ""}>${plural(n, "РіРѕСЃС‚СЊ", "РіРѕСЃС‚СЏ", "РіРѕСЃС‚РµР№")}</option>`).join("")}
+                </select>
+              </label>
+            </div>
+            <div class="grid2">
+              <label class="field"><span class="lbl">РќР°С‡Р°Р»Рѕ</span>
+                <select id="g-time">${timeOptions(state.time)}</select>
+              </label>
+              <label class="field"><span class="lbl">Р”Р»РёС‚РµР»СЊРЅРѕСЃС‚СЊ</span>
+                <select id="g-dur">${[90,120,150,180].map((d) => `<option value="${d}" ${d === state.duration ? "selected" : ""}>${d / 60} С‡Р°СЃР°</option>`).join("")}</select>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <hr class="rule">
+
+        <section>
+          <div class="block-title"><h2>Р—Р°Р»</h2><span class="aside">${floor.zones.filter((z) => z.reservable).length} Р·РѕРЅС‹ РґР»СЏ Р±СЂРѕРЅРё</span></div>
+          <div class="seg" id="g-floor" role="group" aria-label="Р­С‚Р°Р¶">
+            ${FLOORS.map((f) => `<button data-floor="${f.id}" aria-pressed="${f.id === state.floorId}">${f.name}</button>`).join("")}
+          </div>
+          <div class="legend" style="margin-top:14px">
+            <div class="li"><span class="sw free"></span>РЎРІРѕР±РѕРґРµРЅ Рё РїРѕРґС…РѕРґРёС‚</div>
+            <div class="li"><span class="sw wrong"></span>РЎРІРѕР±РѕРґРµРЅ, РЅРѕ РЅРµ РїРѕ СЂР°Р·РјРµСЂСѓ</div>
+            <div class="li"><span class="sw busy"></span>Р—Р°РЅСЏС‚ РЅР° РІС‹Р±СЂР°РЅРЅРѕРµ РІСЂРµРјСЏ</div>
+            <div class="li"><span class="sw blocked"></span>РќРµ Р±СЂРѕРЅРёСЂСѓРµС‚СЃСЏ</div>
+          </div>
+        </section>
+
+        <hr class="rule">
+
+        <section>
+          <div class="block-title"><h2>РњРѕРё Р±СЂРѕРЅРё</h2><span class="aside" id="mine-count"></span></div>
+          <div id="mine" class="stack"></div>
+        </section>
+      </div>
+
+      <div class="plan-area">
+        <div class="sheet">
+          <div class="sheet-head">
+            <h2>${floor.name}</h2>
+            <span class="sub">${hhmm(start)}вЂ”${hhmm(end)} В· ${plural(state.guests, "РіРѕСЃС‚СЊ", "РіРѕСЃС‚СЏ", "РіРѕСЃС‚РµР№")}</span>
+            <div class="right">
+              <button class="iconbtn" id="z-out" aria-label="РЈРјРµРЅСЊС€РёС‚СЊ СЃС…РµРјСѓ">в€’</button>
+              <button class="iconbtn" id="z-in" aria-label="РЈРІРµР»РёС‡РёС‚СЊ СЃС…РµРјСѓ">+</button>
+              <button class="btn quiet sm" id="z-reset">РЎР±СЂРѕСЃРёС‚СЊ</button>
+            </div>
+          </div>
+          <div id="plan-host"></div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  $("#plan-host").appendChild(buildPlan(floor, "guest", start, end));
+
+  $("#g-date").onchange = (e) => { state.date = e.target.value; render(); };
+  $("#g-guests").onchange = (e) => { state.guests = +e.target.value; state.selectedTableId = null; render(); };
+  $("#g-time").onchange = (e) => { state.time = hhmmToMin(e.target.value); state.selectedTableId = null; render(); };
+  $("#g-dur").onchange = (e) => { state.duration = +e.target.value; render(); };
+  $$("#g-floor button").forEach((b) => b.onclick = () => { state.floorId = b.dataset.floor; state.selectedTableId = null; state.pan = { x: 0, y: 0 }; render(); });
+  $("#z-in").onclick = () => { state.zoom = Math.min(2.4, state.zoom + .2); render(); };
+  $("#z-out").onclick = () => { state.zoom = Math.max(1, state.zoom - .2); render(); };
+  $("#z-reset").onclick = () => { state.zoom = 1; state.pan = { x: 0, y: 0 }; render(); };
+
+  renderMine();
+  renderGuestDetail(floor);
+}
+
+function timeOptions(selected) {
+  const out = [];
+  for (let m = OPEN_MIN; m <= CLOSE_MIN - 90; m += 30) {
+    out.push(`<option value="${hhmm(m)}" ${m === selected ? "selected" : ""}>${hhmm(m)}</option>`);
+  }
+  return out.join("");
+}
+
+function renderMine() {
+  const box = $("#mine");
+  if (!box) return;
+  const mine = reservations.filter((r) => r.name === "Р’С‹" && r.date >= state.date).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
+  $("#mine-count").textContent = mine.length ? plural(mine.length, "Р±СЂРѕРЅСЊ", "Р±СЂРѕРЅРё", "Р±СЂРѕРЅРµР№") : "";
+  if (!mine.length) {
+    box.innerHTML = `<div class="empty">РџРѕРєР° РїСѓСЃС‚Рѕ. Р’С‹Р±РµСЂРёС‚Рµ СЃРІРѕР±РѕРґРЅС‹Р№ СЃС‚РѕР» РЅР° СЃС…РµРјРµ.</div>`;
+    return;
+  }
+  box.innerHTML = mine.map((r) => {
+    const { table, floor } = tableById(r.tableId);
+    return `<article class="rev" style="align-items:flex-start">
+      <div><b>РЎС‚РѕР» ${table.num} В· ${hhmm(r.start)}вЂ”${hhmm(r.end)}</b>
+        <span>${fmtDate(r.date)} В· ${zoneById(floor, table.zoneId).name} В· ${plural(r.guests, "РіРѕСЃС‚СЊ", "РіРѕСЃС‚СЏ", "РіРѕСЃС‚РµР№")}</span></div>
+      <button class="btn wine sm" data-cancel="${r.id}">РћС‚РјРµРЅРёС‚СЊ</button>
+    </article>`;
+  }).join("");
+  $$("[data-cancel]", box).forEach((b) => b.onclick = () => cancelReservation(b.dataset.cancel));
+}
+
+function cancelReservation(id) {
+  const r = reservations.find((x) => x.id === id);
+  if (!r) return;
+  const startTs = new Date(`${r.date}T${hhmm(r.start)}:00`).getTime();
+  if (startTs - Date.now() < 3600e3) { toast("РћС‚РјРµРЅР° РїРѕР·РґРЅРµРµ С‡РµРј Р·Р° С‡Р°СЃ вЂ” С‚РѕР»СЊРєРѕ С‡РµСЂРµР· РјРµРЅРµРґР¶РµСЂР°"); return; }
+  r.status = "cancelled";
+  toast("Р‘СЂРѕРЅСЊ РѕС‚РјРµРЅРµРЅР°");
+  render();
+}
+
+function renderGuestDetail(floor) {
+  $$(".detail").forEach((n) => n.remove());
+  if (!state.selectedTableId) return;
+  const found = tableById(state.selectedTableId);
+  if (!found) return;
+  const { table } = found;
+  const zone = zoneById(found.floor, table.zoneId);
+  const st = tableState(table, found.floor, state.date, state.time, state.time + state.duration, state.guests);
+  const el = document.createElement("div");
+  el.className = "detail";
+  el.innerHTML = `
+    <h3>РЎС‚РѕР» ${table.num}</h3>
+    <div class="sub">${zone.name} В· ${found.floor.name}</div>
+    <dl class="kv">
+      <dt>РњРµСЃС‚</dt><dd>${table.seats}</dd>
+      <dt>Р¤РѕСЂРјР°</dt><dd>${table.shape === "round" ? "РєСЂСѓРіР»С‹Р№" : table.shape === "square" ? "РєРІР°РґСЂР°С‚РЅС‹Р№" : "РїСЂСЏРјРѕСѓРіРѕР»СЊРЅС‹Р№"}</dd>
+      <dt>РЎР»РѕС‚</dt><dd class="num">${hhmm(state.time)}вЂ”${hhmm(state.time + state.duration)}</dd>
+      <dt>РЎС‚Р°С‚СѓСЃ</dt><dd><span class="status ${st === "free" ? "free" : st === "busy" ? "busy" : ""}">${statusWord[st]}</span></dd>
+    </dl>
+    <p class="small muted" style="margin-bottom:14px">${zone.desc}</p>
+    <div class="row">
+      <button class="btn primary" id="do-book" ${st === "free" ? "" : "disabled"}>Р—Р°Р±СЂРѕРЅРёСЂРѕРІР°С‚СЊ</button>
+      <button class="btn quiet" id="close-detail">Р—Р°РєСЂС‹С‚СЊ</button>
+    </div>`;
+  $("#stage").appendChild(el);
+  $("#close-detail", el).onclick = () => {
+    state.selectedTableId = null;
+    el.remove();
+    $$(".tbl").forEach((n) => n.setAttribute("aria-pressed", "false"));
+  };
+  if (st === "free") $("#do-book", el).onclick = () => bookTable(table);
+}
+
+function bookTable(table) {
+  const start = state.time, end = start + state.duration;
+  if (conflict(table.id, state.date, start, end)) { toast("РЎС‚РѕР» С‚РѕР»СЊРєРѕ С‡С‚Рѕ Р·Р°РЅСЏР»Рё"); render(); return; }
+  reservations.push({
+    id: "r" + Math.random().toString(36).slice(2, 8), tableId: table.id, date: state.date,
+    start, end, guests: state.guests, name: "Р’С‹", phone: "+7 900 000-00-00", status: "confirmed", note: ""
+  });
+  state.selectedTableId = null;
+  toast(`РЎС‚РѕР» ${table.num} Р·Р°Р±СЂРѕРЅРёСЂРѕРІР°РЅ РЅР° ${hhmm(start)}вЂ”${hhmm(end)}`);
+  render();
+}
+
+/* ------------------------------------------------------------------ СЃС…РµРјР° */
+
+function buildPlan(floor, mode, start, end) {
+  const W = 1200, H = 700;
+  const zoom = mode === "guest" ? state.zoom : 1;
+  const vw = W / zoom, vh = H / zoom;
+  const cx = W / 2 + state.pan.x, cy = H / 2 + state.pan.y;
+
+  const svg = svgEl("svg", {
+    class: "plan", viewBox: `${cx - vw / 2} ${cy - vh / 2} ${vw} ${vh}`,
+    preserveAspectRatio: "xMidYMid meet", role: "group", "aria-label": `РЎС…РµРјР° Р·Р°Р»Р°: ${floor.name}`
+  });
+
+  const grid = svgEl("g", { "aria-hidden": "true", opacity: mode === "constructor" ? "1" : ".55" });
+  for (let x = 0; x <= W; x += 20) grid.appendChild(svgEl("line", { x1: x, y1: 0, x2: x, y2: H, class: "grid-line" }));
+  for (let y = 0; y <= H; y += 20) grid.appendChild(svgEl("line", { x1: 0, y1: y, x2: W, y2: y, class: "grid-line" }));
+  svg.appendChild(grid);
+
+  for (const z of floor.zones) {
+    svg.appendChild(svgEl("polygon", { points: z.poly, fill: z.color, class: "zone-fill", opacity: z.active ? 1 : .55 }));
+    const pts = z.poly.split(/\s+/).map((p) => p.split(",").map(Number));
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const label = svgEl("text", { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: Math.min(...ys) + 24, class: "zone-name" });
+    label.textContent = z.name;
+    svg.appendChild(label);
+    if (!z.reservable) {
+      const note = svgEl("text", { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: Math.min(...ys) + 40, class: "zone-note" });
+      note.textContent = "РЅРµ Р±СЂРѕРЅРёСЂСѓРµС‚СЃСЏ";
+      svg.appendChild(note);
+    }
+  }
+
+  for (const t of floor.tables) {
+    const st = mode === "guest"
+      ? tableState(t, floor, state.date, start, end, state.guests)
+      : (t.reservable ? "free" : "blocked");
+    const g = svgEl("g", {
+      class: `tbl ${st}`,
+      "data-id": t.id,
+      role: "button",
+      tabindex: "0",
+      "aria-pressed": String(state.selectedTableId === t.id),
+      "aria-label": `РЎС‚РѕР» ${t.num}, ${t.seats} РјРµСЃС‚, ${statusWord[st]}`,
+      transform: `rotate(${t.rot} ${t.x + t.w / 2} ${t.y + t.h / 2})`
+    });
+    let body;
+    if (t.shape === "round") body = svgEl("ellipse", { cx: t.x + t.w / 2, cy: t.y + t.h / 2, rx: t.w / 2, ry: t.h / 2, class: "fill body" });
+    else body = svgEl("rect", { x: t.x, y: t.y, width: t.w, height: t.h, rx: 3, class: "fill body" });
+    g.appendChild(body);
+    if (t.shape === "rect") g.appendChild(svgEl("rect", { x: t.x + 6, y: t.y + 6, width: Math.max(0, t.w - 12), height: Math.max(0, t.h - 12), rx: 2, fill: "none", stroke: "currentColor", "stroke-width": ".5", opacity: ".18" }));
+    const num = svgEl("text", { x: t.x + t.w / 2, y: t.y + t.h / 2 - 3, class: "num" });
+    num.textContent = t.num;
+    g.appendChild(num);
+    const seats = svgEl("text", { x: t.x + t.w / 2, y: t.y + t.h / 2 + 12, class: "seats" });
+    seats.textContent = `${t.seats} РјРµСЃС‚`;
+    g.appendChild(seats);
+    if (st === "blocked") g.appendChild(svgEl("line", { x1: t.x + 8, y1: t.y + t.h - 8, x2: t.x + t.w - 8, y2: t.y + 8, class: "strike" }));
+    svg.appendChild(g);
+
+    const activate = () => {
+      if (mode === "guest") {
+        if (st === "free") { state.selectedTableId = t.id; render(); }
+        else toast(st === "busy" ? "РЎС‚РѕР» Р·Р°РЅСЏС‚ РЅР° РІС‹Р±СЂР°РЅРЅРѕРµ РІСЂРµРјСЏ" : st === "wrong" ? `РЎС‚РѕР» РІРјРµС‰Р°РµС‚ ${t.seats} вЂ” РёР·РјРµРЅРёС‚Рµ С‡РёСЃР»Рѕ РіРѕСЃС‚РµР№` : "РЎС‚РѕР» РЅРµРґРѕСЃС‚СѓРїРµРЅ РґР»СЏ Р±СЂРѕРЅРё");
+      } else {
+        state.selectedTableId = t.id;
+        render();
+      }
+    };
+    g.addEventListener("click", activate);
+    g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); activate(); } });
+    if (mode === "constructor") attachDrag(svg, g, t);
+  }
+
+  if (mode === "guest") {
+    let pan = null;
+    svg.addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".tbl")) return;
+      pan = { x: e.clientX, y: e.clientY, p: { ...state.pan } };
+      svg.setPointerCapture(e.pointerId);
+    });
+    svg.addEventListener("pointermove", (e) => {
+      if (!pan) return;
+      const r = svg.getBoundingClientRect();
+      const scale = vw / r.width;
+      state.pan = { x: pan.p.x - (e.clientX - pan.x) * scale, y: pan.p.y - (e.clientY - pan.y) * scale };
+    });
+    svg.addEventListener("pointerup", () => { if (pan) { pan = null; render(); } });
+  }
+  return svg;
+}
+
+function attachDrag(svg, g, t) {
+  let drag = null;
+  g.addEventListener("pointerdown", (e) => {
+    e.stopPropagation();
+    const p = svgPoint(svg, e);
+    drag = { dx: p.x - t.x, dy: p.y - t.y };
+    g.setPointerCapture(e.pointerId);
+    state.selectedTableId = t.id;
+  });
+  g.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const p = svgPoint(svg, e);
+    t.x = Math.round((p.x - drag.dx) / 10) * 10;
+    t.y = Math.round((p.y - drag.dy) / 10) * 10;
+    g.setAttribute("transform", `rotate(${t.rot} ${t.x + t.w / 2} ${t.y + t.h / 2})`);
+    const body = g.querySelector(".body");
+    if (t.shape === "round") { body.setAttribute("cx", t.x + t.w / 2); body.setAttribute("cy", t.y + t.h / 2); }
+    else { body.setAttribute("x", t.x); body.setAttribute("y", t.y); }
+    const [num, seats] = g.querySelectorAll("text");
+    num.setAttribute("x", t.x + t.w / 2); num.setAttribute("y", t.y + t.h / 2 - 3);
+    seats.setAttribute("x", t.x + t.w / 2); seats.setAttribute("y", t.y + t.h / 2 + 12);
+  });
+  g.addEventListener("pointerup", () => { if (drag) { drag = null; render(); } });
+}
+
+function svgPoint(svg, e) {
+  const r = svg.getBoundingClientRect();
+  const vb = svg.viewBox.baseVal;
+  return { x: vb.x + (e.clientX - r.left) / r.width * vb.width, y: vb.y + (e.clientY - r.top) / r.height * vb.height };
+}
+
+/* --------------------------------------------------------------- РјРµРЅРµРґР¶РµСЂ */
+
+function renderManager(stage) {
+  const floors = FLOORS.filter((f) => state.managerFloor === "all" || f.id === state.managerFloor);
+
+  stage.innerHTML = `
+    ${bar("Р–СѓСЂРЅР°Р» Р·Р°Р»Р°", fmtDate(state.date), `
+      <div class="daynav">
+        <button class="iconbtn" id="d-prev" aria-label="РџСЂРµРґС‹РґСѓС‰РёР№ РґРµРЅСЊ">вЂ№</button>
+        <input type="date" id="m-date" value="${state.date}" style="width:150px">
+        <button class="iconbtn" id="d-next" aria-label="РЎР»РµРґСѓСЋС‰РёР№ РґРµРЅСЊ">вЂє</button>
+      </div>
+      <button class="btn" id="m-new">РќРѕРІР°СЏ Р±СЂРѕРЅСЊ</button>`)}
+
+    <div class="workspace manager-body">
+      <div class="toolbar">
+        <div class="stack" style="gap:6px">
+          <span class="lbl" style="font-size:11px;color:var(--muted)">Р­С‚Р°Р¶</span>
+          <div class="choice">
+            <button class="chip" data-floor="all" aria-pressed="${state.managerFloor === "all"}">Р’СЃРµ</button>
+            ${FLOORS.map((f) => `<button class="chip" data-floor="${f.id}" aria-pressed="${state.managerFloor === f.id}">${f.name}</button>`).join("")}
+          </div>
+        </div>
+        <div class="stack" style="gap:6px">
+          <span class="lbl" style="font-size:11px;color:var(--muted)">РЎС‚Р°С‚СѓСЃ</span>
+          <div class="choice">
+            ${[["all","Р’СЃРµ"],["confirmed","РџРѕРґС‚РІРµСЂР¶РґРµРЅС‹"],["seated","Р—Р° СЃС‚РѕР»РѕРј"],["no_show","No-show"],["cancelled","РћС‚РјРµРЅРµРЅС‹"]]
+              .map(([v, l]) => `<button class="chip" data-status="${v}" aria-pressed="${state.managerStatus === v}">${l}</button>`).join("")}
+          </div>
+        </div>
+        <div class="grow"></div>
+        <button class="btn quiet" id="m-export">Р’С‹РіСЂСѓР·РёС‚СЊ РґРµРЅСЊ</button>
+      </div>
+
+      <div class="stats" id="stats"></div>
+
+      <div class="board-scroll" id="board-host"></div>
+    </div>
+  `;
+
+  const host = $("#board-host");
+  for (const f of floors) host.appendChild(buildBoard(f));
+
+  $("#d-prev").onclick = () => shiftDay(-1);
+  $("#d-next").onclick = () => shiftDay(1);
+  $("#m-date").onchange = (e) => { state.date = e.target.value; render(); };
+  $("#m-new").onclick = () => { state.selectedReservationId = null; state.panelOpen = true; render(); };
+  $("#m-export").onclick = exportDay;
+  $$("[data-floor]").forEach((b) => b.onclick = () => { state.managerFloor = b.dataset.floor; render(); });
+  $$("[data-status]").forEach((b) => b.onclick = () => { state.managerStatus = b.dataset.status; render(); });
+
+  renderStats();
+  renderResPanel();
+}
+
+function shiftDay(delta) {
+  const d = new Date(`${state.date}T12:00:00`);
+  d.setDate(d.getDate() + delta);
+  state.date = iso(d);
+  render();
+}
+
+function buildBoard(floor) {
+  const slots = (CLOSE_MIN - OPEN_MIN) / 30;
+  const board = document.createElement("section");
+  board.className = "board";
+  board.setAttribute("aria-label", `РЁР°С…РјР°С‚РєР°: ${floor.name}`);
+
+  const top = document.createElement("div");
+  top.className = "board-top";
+  top.innerHTML = `<div class="lab">${floor.name} В· СЃС‚РѕР»</div>` +
+    Array.from({ length: slots }, (_, i) => {
+      const m = OPEN_MIN + i * 30;
+      return `<div class="hh">${m % 60 === 0 ? hhmm(m) : ""}</div>`;
+    }).join("");
+  board.appendChild(top);
+
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const showNow = state.date === iso(now) && nowMin > OPEN_MIN && nowMin < CLOSE_MIN;
+
+  for (const t of floor.tables) {
+    const zone = zoneById(floor, t.zoneId);
+    const row = document.createElement("div");
+    row.className = "brow";
+    row.innerHTML = `<div class="rlab"><b>РЎС‚РѕР» ${t.num} В· ${t.seats} РјРµСЃС‚</b><span>${zone.name}</span></div>`;
+
+    const track = document.createElement("div");
+    track.className = "track";
+
+    for (const r of reservations.filter((x) => x.tableId === t.id && x.date === state.date)) {
+      if (state.managerStatus !== "all" && r.status !== state.managerStatus) continue;
+      const left = (Math.max(r.start, OPEN_MIN) - OPEN_MIN) / 30 * 46;
+      const width = Math.max(38, (Math.min(r.end, CLOSE_MIN) - Math.max(r.start, OPEN_MIN)) / 30 * 46 - 3);
+      const late = r.status === "confirmed" && isLate(r);
+      const el = document.createElement("button");
+      el.className = "res" + (late ? " late" : "");
+      el.dataset.status = r.status;
+      el.dataset.id = r.id;
+      el.style.left = left + "px";
+      el.style.width = width + "px";
+      el.innerHTML = `${late ? '<span class="flag">!</span>' : ""}${hhmm(r.start)} ${r.name}`;
+      el.title = `${hhmm(r.start)}вЂ”${hhmm(r.end)} В· ${r.name} В· ${plural(r.guests, "РіРѕСЃС‚СЊ", "РіРѕСЃС‚СЏ", "РіРѕСЃС‚РµР№")}`;
+      el.onclick = () => { state.selectedReservationId = r.id; state.panelOpen = true; render(); };
+      track.appendChild(el);
+    }
+
+    if (showNow) {
+      const line = document.createElement("div");
+      line.className = "now-line";
+      line.style.left = ((nowMin - OPEN_MIN) / 30 * 46) + "px";
+      track.appendChild(line);
+    }
+    row.appendChild(track);
+    board.appendChild(row);
+  }
+
+  const note = document.createElement("div");
+  note.className = "board-note";
+  note.textContent = "Р‘СѓС„РµСЂ РјРµР¶РґСѓ РІРёР·РёС‚Р°РјРё вЂ” 15 РјРёРЅСѓС‚. РћРїРѕР·РґР°РЅРёРµ РѕС‚РјРµС‡Р°РµС‚СЃСЏ С‡РµСЂРµР· 20 РјРёРЅСѓС‚ РїРѕСЃР»Рµ РЅР°С‡Р°Р»Р°.";
+  board.appendChild(note);
+  return board;
+}
+
+function isLate(r) {
+  const now = new Date();
+  if (r.date !== iso(now)) return false;
+  return now.getTime() - new Date(`${r.date}T${hhmm(r.start)}:00`).getTime() > 20 * 60000;
+}
+
+function renderStats() {
+  const box = $("#stats");
+  if (!box) return;
+  const day = reservations.filter((r) => r.date === state.date);
+  const active = day.filter((r) => r.status === "confirmed" || r.status === "seated");
+  const guests = active.reduce((s, r) => s + r.guests, 0);
+  const late = active.filter(isLate);
+  const seats = FLOORS.reduce((s, f) => s + f.tables.reduce((a, t) => a + t.seats, 0), 0);
+  const load = Math.min(100, Math.round(guests / Math.max(1, seats) * 100));
+  box.innerHTML = `
+    <div class="stat"><b class="num">${active.length}</b><span>Р°РєС‚РёРІРЅС‹С… Р±СЂРѕРЅРµР№</span></div>
+    <div class="stat"><b class="num">${guests}</b><span>РіРѕСЃС‚РµР№ РѕР¶РёРґР°РµС‚СЃСЏ</span></div>
+    <div class="stat"><b class="num">${load}%</b><span>Р·Р°РіСЂСѓР·РєР° РїРѕСЃР°РґРєРё</span></div>
+    <div class="stat ${late.length ? "alert" : ""}"><b class="num">${late.length}</b><span>${late.length ? "РѕРїР°Р·РґС‹РІР°СЋС‚" : "РѕРїРѕР·РґР°РЅРёР№ РЅРµС‚"}</span></div>
+  `;
+}
+
+function renderResPanel() {
+  $$(".sheet-panel").forEach((n) => n.remove());
+  const r = reservations.find((x) => x.id === state.selectedReservationId);
+  if (!state.panelOpen) return;
+
+  const panel = document.createElement("aside");
+  panel.className = "sheet-panel";
+  panel.setAttribute("aria-label", r ? "Р‘СЂРѕРЅСЊ" : "РќРѕРІР°СЏ Р±СЂРѕРЅСЊ");
+
+  if (!r) {
+    panel.innerHTML = `
+      <div class="panel-head"><div><h3>РќРѕРІР°СЏ Р±СЂРѕРЅСЊ</h3><div class="sub">${fmtDate(state.date)}</div></div>
+        <button class="iconbtn" id="p-close" aria-label="Р—Р°РєСЂС‹С‚СЊ">Г—</button></div>
+      <div class="panel-body">
+        <label class="field"><span class="lbl">Р“РѕСЃС‚СЊ</span><input type="text" id="n-name" placeholder="РРјСЏ РіРѕСЃС‚СЏ"></label>
+        <label class="field"><span class="lbl">РўРµР»РµС„РѕРЅ</span><input type="text" id="n-phone" placeholder="+7"></label>
+        <div class="grid2">
+          <label class="field"><span class="lbl">РќР°С‡Р°Р»Рѕ</span><select id="n-time">${timeOptions(19 * 60)}</select></label>
+          <label class="field"><span class="lbl">Р“РѕСЃС‚РµР№</span><input type="number" id="n-guests" min="1" max="14" value="2"></label>
+        </div>
+        <label class="field"><span class="lbl">РЎС‚РѕР»</span><select id="n-table">${FLOORS.flatMap((f) =>
+          f.tables.map((t) => `<option value="${t.id}">в„–${t.num} В· ${zoneById(f, t.zoneId).name} В· ${t.seats} РјРµСЃС‚</option>`)).join("")}</select></label>
+        <button class="btn primary" id="n-create">РЎРѕР·РґР°С‚СЊ Р±СЂРѕРЅСЊ</button>
+      </div>`;
+    $("#stage").appendChild(panel);
+    $("#p-close", panel).onclick = () => { state.panelOpen = false; render(); };
+    $("#n-create", panel).onclick = () => createReservation(panel);
+    return;
+  }
+
+  const found = tableById(r.tableId);
+  const zone = zoneById(found.floor, found.table.zoneId);
+  const late = r.status === "confirmed" && isLate(r);
+  panel.innerHTML = `
+    <div class="panel-head">
+      <div><h3>${r.name}</h3><div class="sub">${r.phone}</div></div>
+      <button class="iconbtn" id="p-close" aria-label="Р—Р°РєСЂС‹С‚СЊ">Г—</button>
+    </div>
+    <div class="panel-body">
+      <dl class="kv" style="margin:0">
+        <dt>РЎС‚РѕР»</dt><dd>в„–${found.table.num} В· ${zone.name}</dd>
+        <dt>Р­С‚Р°Р¶</dt><dd>${found.floor.name}</dd>
+        <dt>Р’СЂРµРјСЏ</dt><dd class="num">${hhmm(r.start)}вЂ”${hhmm(r.end)}</dd>
+        <dt>Р“РѕСЃС‚РµР№</dt><dd>${r.guests}</dd>
+        <dt>РЎС‚Р°С‚СѓСЃ</dt><dd><span class="status ${late ? "warn" : r.status === "no_show" ? "busy" : ""}">${late ? "РѕРїРѕР·РґР°РЅРёРµ" : statusLabel(r.status)}</span></dd>
+      </dl>
+      ${r.note ? `<p class="callout">${r.note}</p>` : ""}
+      <div class="stack">
+        <button class="btn" id="a-move">РџРµСЂРµРЅРµСЃС‚Рё</button>
+        <div class="row">
+          <button class="btn grow" id="a-seat" ${r.status === "confirmed" ? "" : "disabled"}>РџРѕСЃР°РґРёС‚СЊ</button>
+          <button class="btn" id="a-noshow" ${late ? "" : "disabled"} title="Р”РѕСЃС‚СѓРїРЅРѕ С‡РµСЂРµР· 20 РјРёРЅСѓС‚ РїРѕСЃР»Рµ РЅР°С‡Р°Р»Р°">No-show</button>
+        </div>
+        <button class="btn wine" id="a-cancel" ${r.status === "confirmed" ? "" : "disabled"}>РћС‚РјРµРЅРёС‚СЊ Р±СЂРѕРЅСЊ</button>
+      </div>
+      <div id="move-host"></div>
+    </div>`;
+  $("#stage").appendChild(panel);
+
+  $("#p-close", panel).onclick = () => { state.panelOpen = false; render(); };
+  $("#a-seat", panel).onclick = () => { r.status = "seated"; toast("Р“РѕСЃС‚СЊ РїРѕСЃР°Р¶РµРЅ Р·Р° СЃС‚РѕР»"); render(); };
+  $("#a-noshow", panel).onclick = () => { r.status = "no_show"; toast("No-show РѕС‚РјРµС‡РµРЅ, СЃС‚РѕР» СЃРІРѕР±РѕРґРµРЅ"); render(); };
+  $("#a-cancel", panel).onclick = () => { r.status = "cancelled"; toast("Р‘СЂРѕРЅСЊ РѕС‚РјРµРЅРµРЅР°"); render(); };
+  $("#a-move", panel).onclick = () => showMoveForm(r, panel);
+}
+
+const statusLabel = (s) => ({ confirmed: "РїРѕРґС‚РІРµСЂР¶РґРµРЅР°", seated: "Р·Р° СЃС‚РѕР»РѕРј", no_show: "no-show", cancelled: "РѕС‚РјРµРЅРµРЅР°", completed: "Р·Р°РІРµСЂС€РµРЅР°" }[s] || s);
+
+function showMoveForm(r, panel) {
+  const box = $("#move-host", panel);
+  box.innerHTML = `
+    <hr class="rule" style="margin:4px 0">
+    <div class="stack">
+      <span class="lbl" style="font-size:11px;color:var(--muted)">РџРµСЂРµРЅРѕСЃ</span>
+      <div class="grid2">
+        <label class="field"><span class="lbl">РќР°С‡Р°Р»Рѕ</span><select id="mv-time">${timeOptions(r.start)}</select></label>
+        <label class="field"><span class="lbl">РЎС‚РѕР»</span><select id="mv-table">${FLOORS.flatMap((f) =>
+          f.tables.map((t) => `<option value="${t.id}" ${t.id === r.tableId ? "selected" : ""}>в„–${t.num} В· ${t.seats} РјРµСЃС‚</option>`)).join("")}</select></label>
+      </div>
+      <div class="row">
+        <button class="btn primary sm" id="mv-apply">РџРµСЂРµРЅРµСЃС‚Рё</button>
+        <button class="btn quiet sm" id="mv-drop">РћС‚РјРµРЅР°</button>
+      </div>
+    </div>`;
+  $("#mv-drop", box).onclick = () => { box.innerHTML = ""; };
+  $("#mv-apply", box).onclick = () => {
+    const start = hhmmToMin($("#mv-time", box).value);
+    const tableId = $("#mv-table", box).value;
+    const end = start + (r.end - r.start);
+    if (start < OPEN_MIN || end > CLOSE_MIN) { toast("Р’РЅРµ С‡Р°СЃРѕРІ СЂР°Р±РѕС‚С‹"); return; }
+    const t = tableById(tableId).table;
+    if (t.seats < r.guests) { toast(`РЎС‚РѕР» РІРјРµС‰Р°РµС‚ ${t.seats}`); return; }
+    const busy = reservations.some((x) => x.id !== r.id && x.tableId === tableId && x.date === r.date &&
+      (x.status === "confirmed" || x.status === "seated") && start < x.end + BUFFER && x.start < end + BUFFER);
+    if (busy) { toast("РќР° СЌС‚Рѕ РІСЂРµРјСЏ СЃС‚РѕР» Р·Р°РЅСЏС‚"); return; }
+    Object.assign(r, { tableId, start, end });
+    toast("Р‘СЂРѕРЅСЊ РїРµСЂРµРЅРµСЃРµРЅР°");
+    render();
+  };
+}
+
+function createReservation(panel) {
+  const name = ($("#n-name", panel).value || "Р“РѕСЃС‚СЊ РїРѕ С‚РµР»РµС„РѕРЅСѓ").trim();
+  const phone = ($("#n-phone", panel).value || "вЂ”").trim();
+  const start = hhmmToMin($("#n-time", panel).value);
+  const guests = Math.max(1, +$("#n-guests", panel).value || 1);
+  const tableId = $("#n-table", panel).value;
+  const table = tableById(tableId).table;
+  const end = start + 120;
+  if (table.seats < guests) { toast(`РЎС‚РѕР» РІРјРµС‰Р°РµС‚ ${table.seats}`); return; }
+  if (reservations.some((x) => x.tableId === tableId && x.date === state.date && (x.status === "confirmed" || x.status === "seated") &&
+    start < x.end + BUFFER && x.start < end + BUFFER)) { toast("РЎС‚РѕР» Р·Р°РЅСЏС‚ РЅР° СЌС‚Рѕ РІСЂРµРјСЏ"); return; }
+  reservations.push({ id: "r" + Math.random().toString(36).slice(2, 8), tableId, date: state.date, start, end, guests, name, phone, status: "confirmed", note: "" });
+  state.panelOpen = false;
+  toast("Р‘СЂРѕРЅСЊ СЃРѕР·РґР°РЅР°");
+  render();
+}
+
+function exportDay() {
+  const rows = [["РЎС‚РѕР»", "Р—РѕРЅР°", "РќР°С‡Р°Р»Рѕ", "РљРѕРЅРµС†", "Р“РѕСЃС‚СЊ", "Р“РѕСЃС‚РµР№", "РЎС‚Р°С‚СѓСЃ"]];
+  for (const f of FLOORS) for (const t of f.tables) {
+    for (const r of reservations.filter((x) => x.tableId === t.id && x.date === state.date)) {
+      rows.push([t.num, zoneById(f, t.zoneId).name, hhmm(r.start), hhmm(r.end), r.name, r.guests, statusLabel(r.status)]);
+    }
+  }
+  const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `bronРё-${state.date}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast("Р”РµРЅСЊ РІС‹РіСЂСѓР¶РµРЅ РІ CSV");
+}
+
+/* ------------------------------------------------------------- РєРѕРЅСЃС‚СЂСѓРєС‚РѕСЂ */
+
+function renderConstructor(stage) {
+  const floor = floorById(state.floorId);
+  const selected = state.selectedTableId && tableById(state.selectedTableId);
+  const t = selected && selected.floor.id === floor.id ? selected.table : null;
+
+  stage.innerHTML = `
+    ${bar("РЎС…РµРјР° Р·Р°Р»Р°", "Р§РµСЂРЅРѕРІРёРє РїР»Р°РЅРёСЂРѕРІРєРё В· РїСѓР±Р»РёРєР°С†РёСЏ СЃРѕР·РґР°С‘С‚ СЂРµРІРёР·РёСЋ", `
+      <div class="seg" id="c-floor" role="group" aria-label="Р­С‚Р°Р¶">
+        ${FLOORS.map((f) => `<button data-floor="${f.id}" aria-pressed="${f.id === state.floorId}">${f.name}</button>`).join("")}
+      </div>
+      <button class="btn quiet" id="c-preview">Р“Р»Р°Р·Р°РјРё РіРѕСЃС‚СЏ</button>
+      <button class="btn primary" id="c-publish">РћРїСѓР±Р»РёРєРѕРІР°С‚СЊ</button>`)}
+
+    <div class="workspace ctor-body">
+      <div class="ctor-plan">
+        <div class="sheet" style="flex:1 1 auto">
+          <div class="sheet-head">
+            <h2>${floor.name}</h2>
+            <span class="sub">РџРµСЂРµС‚Р°С‰РёС‚Рµ СЃС‚РѕР» В· С€Р°Рі 10 px В· РїРѕРІРѕСЂРѕС‚ 0вЂ”345В°</span>
+            <div class="right"><button class="btn sm" id="c-add">Р”РѕР±Р°РІРёС‚СЊ СЃС‚РѕР»</button></div>
+          </div>
+          <div id="plan-host"></div>
+        </div>
+      </div>
+
+      <aside class="props">
+        <section>
+          <div class="block-title"><h2>РЎРІРѕР№СЃС‚РІР°</h2><span class="aside" id="sel-note">${t ? `СЃС‚РѕР» ${t.num}` : "РЅРёС‡РµРіРѕ РЅРµ РІС‹Р±СЂР°РЅРѕ"}</span></div>
+          <div id="props"></div>
+        </section>
+        <hr class="rule">
+        <section>
+          <div class="block-title"><h2>Р РµРІРёР·РёРё</h2><span class="aside" id="rev-count">${state.revisions.length ? plural(state.revisions.length, "СЂРµРІРёР·РёСЏ", "СЂРµРІРёР·РёРё", "СЂРµРІРёР·РёР№") : "РЅРµС‚"}</span></div>
+          <div id="revs"></div>
+        </section>
+      </aside>
+    </div>
+  `;
+
+  $("#plan-host").appendChild(buildPlan(floor, "constructor", 0, 0));
+
+  $$("#c-floor button").forEach((b) => b.onclick = () => { state.floorId = b.dataset.floor; state.selectedTableId = null; render(); });
+  $("#c-add").onclick = () => addTable(floor);
+  $("#c-preview").onclick = () => { state.route = "guest"; location.hash = "#guest"; };
+  $("#c-publish").onclick = () => publishRevision(floor);
+
+  renderProps(t, floor);
+  renderRevisions(floor);
+}
+
+function renderProps(t, floor) {
+  const box = $("#props");
+  if (!box) return;
+  if (!t) {
+    box.innerHTML = `<div class="empty">Р’С‹Р±РµСЂРёС‚Рµ СЃС‚РѕР» РЅР° СЃС…РµРјРµ, С‡С‚РѕР±С‹ РёР·РјРµРЅРёС‚СЊ РЅРѕРјРµСЂ, РІРјРµСЃС‚РёРјРѕСЃС‚СЊ РёР»Рё РїРѕРІРѕСЂРѕС‚.</div>`;
+    return;
+  }
+  box.innerHTML = `
+    <div class="stack">
+      <div class="grid2">
+        <label class="field"><span class="lbl">РќРѕРјРµСЂ</span><input type="text" id="p-num" value="${t.num}"></label>
+        <label class="field"><span class="lbl">РњРµСЃС‚</span><input type="number" id="p-seats" min="1" max="20" value="${t.seats}"></label>
+      </div>
+      <label class="field"><span class="lbl">Р—РѕРЅР°</span><select id="p-zone">${floor.zones.map((z) =>
+        `<option value="${z.id}" ${z.id === t.zoneId ? "selected" : ""}>${z.name}</option>`).join("")}</select></label>
+      <label class="field"><span class="lbl">Р¤РѕСЂРјР°</span><select id="p-shape">
+        <option value="round" ${t.shape === "round" ? "selected" : ""}>РљСЂСѓРіР»С‹Р№</option>
+        <option value="square" ${t.shape === "square" ? "selected" : ""}>РљРІР°РґСЂР°С‚РЅС‹Р№</option>
+        <option value="rect" ${t.shape === "rect" ? "selected" : ""}>РџСЂСЏРјРѕСѓРіРѕР»СЊРЅС‹Р№</option>
+      </select></label>
+      <div class="grid2">
+        <label class="field"><span class="lbl">РЁРёСЂРёРЅР°</span><input type="number" id="p-w" min="40" max="320" step="2" value="${t.w}"></label>
+        <label class="field"><span class="lbl">Р’С‹СЃРѕС‚Р°</span><input type="number" id="p-h" min="40" max="200" step="2" value="${t.h}"></label>
+      </div>
+      <label class="field"><span class="lbl">РџРѕРІРѕСЂРѕС‚ В· ${t.rot}В°</span><input type="range" id="p-rot" min="0" max="345" step="15" value="${t.rot}"></label>
+      <label class="check"><input type="checkbox" id="p-res" ${t.reservable ? "checked" : ""}> Р”РѕСЃС‚СѓРїРµРЅ РґР»СЏ РѕРЅР»Р°Р№РЅ-Р±СЂРѕРЅРё</label>
+      <button class="btn wine sm" id="p-del">РЈРґР°Р»РёС‚СЊ СЃС‚РѕР»</button>
+    </div>`;
+  const on = (id, ev, fn) => { const el = $(id, box); if (el) el[ev] = fn; };
+  on("#p-num", "oninput", (e) => { t.num = e.target.value; render(); });
+  on("#p-seats", "onchange", (e) => { t.seats = Math.max(1, +e.target.value || 1); render(); });
+  on("#p-zone", "onchange", (e) => { t.zoneId = e.target.value; render(); });
+  on("#p-shape", "onchange", (e) => { t.shape = e.target.value; if (t.shape === "square") t.w = t.h = Math.max(t.w, t.h); render(); });
+  on("#p-w", "onchange", (e) => { t.w = +e.target.value; render(); });
+  on("#p-h", "onchange", (e) => { t.h = +e.target.value; render(); });
+  on("#p-rot", "oninput", (e) => { t.rot = +e.target.value; render(); });
+  on("#p-res", "onchange", (e) => { t.reservable = e.target.checked; render(); });
+  on("#p-del", "onclick", () => deleteTable(t));
+}
+
+function addTable(floor) {
+  const num = String(Math.max(0, ...floor.tables.map((t) => +t.num || 0)) + 1);
+  const zone = floor.zones.find((z) => z.reservable) || floor.zones[0];
+  floor.tables.push({ id: "t" + Math.random().toString(36).slice(2, 7), num, zoneId: zone.id, shape: "square", x: 520, y: 460, w: 80, h: 80, rot: 0, seats: 4, reservable: true });
+  state.selectedTableId = floor.tables[floor.tables.length - 1].id;
+  toast("РЎС‚РѕР» РґРѕР±Р°РІР»РµРЅ вЂ” РїРµСЂРµС‚Р°С‰РёС‚Рµ РµРіРѕ РЅР° РјРµСЃС‚Рѕ");
+  render();
+}
+
+function deleteTable(t) {
+  const future = reservations.some((r) => r.tableId === t.id && r.status === "confirmed" && r.date >= iso(new Date()));
+  if (future) { toast("РЎРЅР°С‡Р°Р»Р° РїРµСЂРµРЅРµСЃРёС‚Рµ Р±СѓРґСѓС‰РёРµ Р±СЂРѕРЅРё СЌС‚РѕРіРѕ СЃС‚РѕР»Р°"); return; }
+  const floor = floorById(state.floorId);
+  floor.tables = floor.tables.filter((x) => x.id !== t.id);
+  state.selectedTableId = null;
+  toast("РЎС‚РѕР» СѓРґР°Р»С‘РЅ РёР· С‡РµСЂРЅРѕРІРёРєР°");
+  render();
+}
+
+function publishRevision(floor) {
+  state.revisionSeq += 1;
+  state.revisions.unshift({ id: "rev-" + state.revisionSeq, n: state.revisionSeq, at: new Date(), floorId: floor.id, snapshot: JSON.parse(JSON.stringify(floor)) });
+  toast(`РЎС…РµРјР° В«${floor.name}В» РѕРїСѓР±Р»РёРєРѕРІР°РЅР° В· СЂРµРІРёР·РёСЏ ${state.revisionSeq}`);
+  render();
+}
+
+function renderRevisions(floor) {
+  const box = $("#revs");
+  if (!box) return;
+  const list = state.revisions.filter((r) => r.floorId === floor.id);
+  if (!list.length) { box.innerHTML = `<div class="empty">РћРїСѓР±Р»РёРєРѕРІР°РЅРЅС‹С… СЂРµРІРёР·РёР№ РїРѕРєР° РЅРµС‚.</div>`; return; }
+  box.innerHTML = list.map((r) => `
+    <div class="rev">
+      <div><b>Р РµРІРёР·РёСЏ ${r.n}</b><span>${r.at.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })} В· ${plural(r.snapshot.tables.length, "СЃС‚РѕР»", "СЃС‚РѕР»Р°", "СЃС‚РѕР»РѕРІ")}</span></div>
+      <button class="btn quiet sm" data-rollback="${r.id}">РћС‚РєР°С‚РёС‚СЊ</button>
+    </div>`).join("");
+  $$("[data-rollback]", box).forEach((b) => b.onclick = () => {
+    const rev = state.revisions.find((r) => r.id === b.dataset.rollback);
+    FLOORS[FLOORS.findIndex((f) => f.id === rev.floorId)] = JSON.parse(JSON.stringify(rev.snapshot));
+    state.selectedTableId = null;
+    toast(`РћС‚РєР°С‚ Рє СЂРµРІРёР·РёРё ${rev.n}`);
+    render();
+  });
+}
+
+/* ------------------------------------------------------------------ СЃС‚Р°СЂС‚ */
+
+function routeFromHash() {
+  const h = location.hash.replace("#", "");
+  return ["guest", "manager", "constructor"].includes(h) ? h : "guest";
+}
+
+(function init() {
+  const now = new Date();
+  let m = Math.ceil((now.getHours() * 60 + now.getMinutes()) / 30) * 30;
+  state.time = Math.min(Math.max(m, 19 * 60), 20 * 60);
+  const q = new URLSearchParams(location.search);
+  state.route = routeFromHash();
+  if (q.get("time")) state.time = hhmmToMin(q.get("time"));
+  if (q.get("guests")) state.guests = Math.max(1, +q.get("guests") || 2);
+  if (q.get("floor") && floorById(q.get("floor"))) state.floorId = q.get("floor");
+  if (q.get("table")) state.selectedTableId = q.get("table");
+  if (q.get("date")) state.date = q.get("date");
+  if (["guest", "manager", "constructor"].includes(q.get("mode"))) state.route = q.get("mode");
+
+  window.addEventListener("hashchange", () => { state.route = routeFromHash(); state.selectedTableId = null; state.panelOpen = false; render(); });
+  render();
+})();
+</script>
+</body>
+</html>
