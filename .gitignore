@@ -48,3 +48,7 @@ scratch/
 
 test-results/
 playwright-report/
+
+# Isolated demo cluster and Office temporary files
+/project/.demo/
+~$*
