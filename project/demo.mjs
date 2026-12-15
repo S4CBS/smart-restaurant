@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:net';
@@ -9,6 +10,8 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const server = join(root, 'server');
 const data = join(root, '.demo');
 const db = join(data, 'postgres');
+const owner = join(data, 'launcher.pid');
+const stopFile = join(data, 'stop');
 const windows = process.platform === 'win32';
 const host = '127.0.0.1';
 const env = { ...process.env, NODE_ENV: 'development', SEED_DEMO: 'true',
@@ -53,6 +56,53 @@ function install(dir) {
   writeFileSync(stamp,lock);
 }
 
+function launcherRunning() {
+  if (!existsSync(owner)) return false;
+  try {
+    const pid = Number(readFileSync(owner, 'utf8'));
+    if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+    process.kill(pid, 0); // Probe only. Never terminate a process by PID.
+    return true;
+  } catch (error) {
+    if (error.code === 'ESRCH' || error.code === 'ENOENT') return false;
+    throw error;
+  }
+}
+
+function stopDatabase() {
+  if (!existsSync(join(db, 'postmaster.pid'))) return;
+  const ctl = join(postgresBin(), 'pg_ctl');
+  run(ctl,['-D',db,'-m','fast','-w','stop']);
+}
+
+async function stop() {
+  // Only for separately launched Windows services recorded before the BAT upgrade.
+  const legacy = join(data, 'legacy.json');
+  if (windows && existsSync(legacy)) {
+    run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `
+      $ErrorActionPreference = 'Stop'
+      foreach ($entry in (Get-Content -Raw -LiteralPath '../.demo/legacy.json' | ConvertFrom-Json)) {
+        $proc = Get-Process -Id ([int]$entry.id) -ErrorAction SilentlyContinue
+        if (!$proc -or $proc.ProcessName -ne 'node' -or
+            $proc.StartTime.ToUniversalTime().Ticks.ToString() -ne $entry.started) { continue }
+        $line = (Get-CimInstance Win32_Process -Filter ("ProcessId=" + $proc.Id)).CommandLine
+        if ($line -notmatch ' --import tsx scripts/(defense|local-smtp)[.]ts$') { continue }
+        Stop-Process -InputObject $proc -ErrorAction Stop
+        $proc.WaitForExit()
+      }
+    `]);
+    rmSync(legacy);
+  }
+  if (launcherRunning()) {
+    writeFileSync(stopFile, 'stop');
+    for (let i = 0; i < 300 && launcherRunning(); i++) await delay(200);
+    if (launcherRunning()) throw Error('Stop requested. Launcher is still busy. Check its window.');
+  }
+  // Recover the private cluster if the launch window was closed abruptly.
+  stopDatabase();
+  console.log('Demo stopped. Database files preserved.');
+}
+
 async function start() {
   if (Number(process.versions.node.split('.')[0]) < 22) throw Error('Node.js 22+ required');
   const prepareOnly = process.argv.includes('--prepare');
@@ -75,6 +125,7 @@ async function start() {
   if (!existsSync(join(db,'PG_VERSION'))) {
     run(init,['-D',db,'-U','demo','--pwfile='+key,'--auth=scram-sha-256','--encoding=UTF8','--locale=C']);
   }
+  if (existsSync(stopFile)) return;
   if (spawnSync(ctl,['-D',db,'status'],{stdio:'ignore'}).status !== 0) {
     await available(55432);
     run(ctl,['-D',db,'-l',join(data,'postgres.log'),'-o','-h 127.0.0.1 -p 55432','-w','start']);
@@ -84,9 +135,26 @@ async function start() {
     run(process.execPath,['node_modules/prisma/build/index.js','migrate','deploy']);
     npm(server,'run','db:seed');
     process.on('SIGINT', () => {});
+    if (existsSync(stopFile)) return;
+    env.DEMO_STOP_FILE = stopFile;
     run(process.execPath,['--import','tsx','scripts/defense.ts', ...(prepareOnly ? ['--prepare'] : [])]);
   } finally {
-    run(ctl,['-D',db,'-m','fast','-w','stop']);
+    stopDatabase();
   }
 }
-start().catch(error => { console.error(error.message); process.exitCode = 1; });
+async function main() {
+  if (process.argv.includes('--stop')) return stop();
+  mkdirSync(data, {recursive:true});
+  if (existsSync(owner)) {
+    if (launcherRunning()) throw Error('Demo is already starting or running.');
+    rmSync(owner, {force:true});
+  }
+  rmSync(stopFile, {force:true});
+  writeFileSync(owner, String(process.pid), {flag:'wx'});
+  try {
+    await start();
+  } finally {
+    rmSync(owner, {force:true});
+  }
+}
+main().catch(error => { console.error(error.message); process.exitCode = 1; });

@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { execFile } from 'node:child_process';
 import { once } from 'node:events';
+import { existsSync } from 'node:fs';
 import bcrypt from 'bcryptjs';
 import { createApp } from '../src/index';
 import { attachLive } from '../src/live';
@@ -53,17 +54,27 @@ const timer = setInterval(() => {
   void cleanupCodes().catch(console.error);
   void prisma.bookingHold.deleteMany({ where: { expiresAt: { lte: new Date() } } }).catch(console.error);
 }, 60_000);
-console.log('Stop with Ctrl+C');
+console.log('Stop with Stop-Demo.bat or Ctrl+C');
 for (const address of ['http://127.0.0.1:1080', 'http://127.0.0.1:3000']) {
   console.log(address);
   if (process.platform === 'win32') execFile('rundll32.exe', ['url.dll,FileProtocolHandler', address]);
 }
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(signal, async () => {
-    clearInterval(timer);
-    inbox.close();
-    live.close();
-    await smtp.close();
-    await prisma.$disconnect();
-  });
+let stopping = false;
+const stopFile = process.env.DEMO_STOP_FILE;
+const watcher = setInterval(() => {
+  if (stopFile && existsSync(stopFile)) void shutdown();
+}, 250);
+async function shutdown() {
+  if (stopping) return;
+  stopping = true;
+  clearInterval(watcher);
+  clearInterval(timer);
+  await Promise.all([
+    new Promise<void>(resolve => inbox.close(() => resolve())),
+    new Promise<void>(resolve => live.close(() => resolve())),
+    smtp.close(),
+  ]);
+  await prisma.$disconnect();
 }
+process.once('SIGINT', shutdown);
+process.once('SIGTERM', shutdown);
